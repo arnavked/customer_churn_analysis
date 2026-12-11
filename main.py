@@ -61,7 +61,7 @@ def main():
 
     # -- Step 6: PDF Report ----------------------------------------
     print("\n[STEP 6/6] Generating PDF report...")
-    report_path = generate_report(metrics, pred_df, sql_results)
+    report_path = generate_report(metrics, pred_df, sql_results, raw_df)
 
     # -- Summary ---------------------------------------------------
     print("\n" + "="*55)

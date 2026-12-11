@@ -11,6 +11,18 @@ import pandas as pd
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROCESSED_PATH = os.path.join(BASE_DIR, "data", "processed", "churn_clean.csv")
 
+NUMERIC_FEATURES = [
+    "SeniorCitizen", "tenure", "MonthlyCharges", "TotalCharges",
+    "charge_ratio", "service_count",
+]
+CATEGORICAL_FEATURES = [
+    "gender", "Partner", "Dependents", "PhoneService", "MultipleLines",
+    "InternetService", "OnlineSecurity", "OnlineBackup", "DeviceProtection",
+    "TechSupport", "StreamingTV", "StreamingMovies", "Contract",
+    "PaperlessBilling", "PaymentMethod", "tenure_group",
+]
+MODEL_FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
+
 
 def clean_and_engineer(df: pd.DataFrame) -> pd.DataFrame:
     """
@@ -26,8 +38,9 @@ def clean_and_engineer(df: pd.DataFrame) -> pd.DataFrame:
         df.loc[mask, "MonthlyCharges"] * df.loc[mask, "tenure"]
     )
 
-    # ── 2. Binary target
-    df["Churn_Binary"] = (df["Churn"] == "Yes").astype(int)
+    # ── 2. Binary target (omitted for unlabeled scoring records)
+    if "Churn" in df.columns:
+        df["Churn_Binary"] = (df["Churn"] == "Yes").astype(int)
 
     # ── 3. Tenure group (human-readable)
     bins   = [-1, 6, 12, 24, 48, np.inf]
@@ -54,31 +67,19 @@ def clean_and_engineer(df: pd.DataFrame) -> pd.DataFrame:
         axis=1,
     )
 
-    # ── 6. Senior citizen already 0/1; Partner/Dependents → binary
-    for col in ["Partner", "Dependents", "PhoneService", "PaperlessBilling"]:
-        df[col + "_bin"] = (df[col] == "Yes").astype(int)
-
-    # ── 7. One-hot encode categoricals for ML
-    cat_cols = ["gender", "MultipleLines", "InternetService",
-                "OnlineSecurity", "OnlineBackup", "DeviceProtection",
-                "TechSupport", "StreamingTV", "StreamingMovies",
-                "Contract", "PaymentMethod"]
-    df = pd.get_dummies(df, columns=cat_cols, drop_first=False)
-
     print(f"[preprocessing] Shape after engineering: {df.shape}")
     return df
 
 
 def get_feature_matrix(df: pd.DataFrame):
-    """Return X (features) and y (target) for modelling."""
-    drop_cols = [
-        "customerID", "Churn", "Churn_Binary", "tenure_group",
-    ]
-    # Keep only numeric / one-hot columns
-    feature_df = df.drop(columns=[c for c in drop_cols if c in df.columns])
-    feature_df = feature_df.select_dtypes(include=[np.number])
-    X = feature_df
-    y = df["Churn_Binary"]
+    """Return raw model features and an optional binary target."""
+    missing = [column for column in MODEL_FEATURES if column not in df.columns]
+    if missing:
+        raise ValueError(f"Missing engineered model features: {missing}")
+    X = df[MODEL_FEATURES].copy()
+    for column in CATEGORICAL_FEATURES:
+        X[column] = X[column].astype(object)
+    y = df["Churn_Binary"] if "Churn_Binary" in df.columns else None
     return X, y
 
 

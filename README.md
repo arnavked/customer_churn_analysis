@@ -1,139 +1,85 @@
-# 📉 Customer Churn Analysis & Retention Strategy
+# Customer Churn Analysis & Retention Strategy
 
-> **Python · SQL · SHAP · Logistic Regression · Plotly Dash**
+> **Python · SQL · scikit-learn · SHAP · Plotly Dash**
 
-A production-style, end-to-end customer churn analysis system that goes far beyond a typical student project:
+A reproducible portfolio project for analyzing and classifying churn labels in the IBM Telco customer snapshot. It includes data checks, feature engineering, SQL summaries, a logistic-regression baseline, held-out evaluation, SHAP explanations, a dashboard, and a PDF report.
 
-- 🔬 **SHAP explainability** — *why* each customer is at risk, not just a binary prediction
-- 🏷️ **4-tier risk segmentation** — CRITICAL / HIGH / MEDIUM / LOW per customer
-- 📅 **Cohort retention SQL** — month-over-month retention analysis like real SaaS companies
-- 📄 **Auto-generated PDF report** — business-ready PDF with charts, KPIs & recommendations
-- 🎛️ **What-If simulator** — Plotly Dash dashboard shows revenue impact of retention interventions
+This benchmark has one customer snapshot and a churn label. It does **not** contain event dates or a future prediction horizon, so the model is not validated as an early-warning system.
 
----
+## What the pipeline produces
 
-## 🗂️ Project Structure
+- SQL churn and charge summaries by contract, tenure band, internet service, and payment method
+- EDA charts and a tenure-band retention summary
+- 5-fold cross-validation and out-of-fold predictions on the training partition
+- Metrics and a confusion matrix on a held-out test partition
+- A model pipeline that contains imputation, scaling, and one-hot encoding
+- churn_predictions.csv for scoring records, without the actual churn label
+- Separate churn_oof_predictions.csv and churn_test_predictions.csv evaluation files, which include labels
+- A SHAP summary, PDF report, and four-tab Plotly Dash dashboard
 
-```
-customer-churn-analysis/
-│
-├── data/
-│   ├── raw/telco_churn.csv          ← auto-downloaded
-│   └── processed/
-│       ├── churn_clean.csv          ← engineered features
-│       └── churn_predictions.csv    ← CustomerID + ChurnProb + RiskTier + TopDriver
-│
-├── sql/
-│   ├── 01_churn_by_contract.sql     ← contract type churn + revenue lost
-│   ├── 02_churn_by_tenure_group.sql ← 5 tenure bucket analysis
-│   ├── 03_revenue_lost.sql          ← revenue at risk by segment
-│   ├── 04_cohort_retention.sql      ← cohort retention rates
-│   └── 05_payment_method_churn.sql  ← payment method churn
-│
-├── src/
-│   ├── data_loader.py               ← downloads CSV, loads to SQLite
-│   ├── preprocessing.py             ← feature engineering
-│   ├── eda.py                       ← 7 publication-quality charts
-│   ├── sql_runner.py                ← runs .sql files, returns DataFrames
-│   ├── model.py                     ← sklearn Pipeline + SHAP + risk tiers
-│   └── report_generator.py         ← auto PDF report (fpdf2)
-│
-├── dashboard/
-│   └── app.py                       ← 4-tab Plotly Dash dashboard
-│
-├── reports/
-│   ├── figures/                     ← 9 saved PNG charts
-│   ├── churn_report.pdf             ← auto-generated PDF
-│   └── churn_model.pkl              ← saved model
-│
-├── main.py                          ← single entry point
-└── requirements.txt
-```
+## Quick start
 
----
+    pip install -r requirements.txt
+    python main.py
+    python dashboard/app.py
 
-## ⚡ Quick Start
+Open the dashboard at http://localhost:8050.
 
-```bash
-# 1. Clone and install
-pip install -r requirements.txt
+For the automated checks:
 
-# 2. Run full pipeline (downloads data, trains model, generates PDF)
-python main.py
+    pip install -r requirements-dev.txt
+    python -m pytest
 
-# 3. Launch interactive dashboard
-python dashboard/app.py
-# → Open http://localhost:8050
-```
+The pipeline creates the required data and report directories. It downloads the benchmark CSV if it is not already present.
 
----
+## Dataset and feature engineering
 
-## 📊 Dataset
+The project uses the IBM Telco Customer Churn benchmark (7,043 customer records and 21 original columns). The model target is the snapshot's Churn label (Yes or No).
 
-**IBM Telco Customer Churn** (7,043 customers · 21 features)
-
-| Feature Category | Examples |
+| Feature | Description |
 |---|---|
-| Demographics | gender, SeniorCitizen, Partner, Dependents |
-| Account | tenure, Contract, PaymentMethod, PaperlessBilling |
-| Services | PhoneService, InternetService, StreamingTV, TechSupport |
-| Charges | MonthlyCharges, TotalCharges |
-| **Target** | **Churn (Yes/No)** |
+| tenure_group | Tenure bands used for summaries and as a categorical model feature |
+| charge_ratio | MonthlyCharges / TotalCharges; a proxy related to tenure and current spend |
+| service_count | Count of active phone, internet, line, and add-on service fields |
+| TotalCharges | Blank values are imputed as MonthlyCharges × tenure |
 
----
+Raw records are checked for the required schema, unique customer IDs, valid churn labels, recognized categories, and valid numeric ranges. Blank TotalCharges values are allowed and imputed.
 
-## 🧠 Feature Engineering
+## Model and evaluation
 
-| New Feature | Description |
+| Detail | Implementation |
 |---|---|
-| `tenure_group` | 5 buckets: 0-6mo / 7-12mo / 13-24mo / 25-48mo / 49+mo |
-| `charge_ratio` | MonthlyCharges / TotalCharges — high = new high-cost customer |
-| `service_count` | # of add-on services subscribed (0–9) |
-| `*_bin` | Binary-encoded Partner, Dependents, PhoneService, PaperlessBilling |
+| Baseline | Logistic Regression with class weighting |
+| Numeric features | Median imputation and standard scaling |
+| Categorical features | Most-frequent imputation and one-hot encoding with unknown categories ignored |
+| Validation | Stratified 80/20 train/test split; 5-fold CV and OOF predictions on the training partition |
+| Test metrics | Accuracy, precision, recall, F1, ROC-AUC, PR-AUC, and confusion matrix |
+| Risk tiers | Provisional score bands at 25%, 50%, and 75%; probabilities are not calibrated |
 
----
+The final model is refit on the full benchmark for scoring. Scores generated for those same benchmark records are in-sample and should not be used as evidence of generalization. The separate test and out-of-fold files are the evaluation outputs.
 
-## 🤖 Model
+To score an unlabeled batch with the saved model:
 
-| Detail | Value |
-|---|---|
-| Algorithm | Logistic Regression (`class_weight="balanced"`) |
-| Pipeline | SimpleImputer → StandardScaler → LogisticRegression |
-| Validation | 5-Fold Stratified K-Fold |
-| Explainability | **SHAP LinearExplainer** |
+    import joblib
+    import pandas as pd
+    from src.model import score_customers
 
----
+    model = joblib.load("reports/churn_model.pkl")
+    incoming = pd.read_csv("new_customers.csv")  # customer fields; Churn is optional
+    scores = score_customers(model, incoming)
 
-## 🏷️ Risk Tier System
+## SQL and dashboard notes
 
-| Tier | Churn Probability | Action |
-|---|---|---|
-| 🔴 CRITICAL | ≥ 75% | Immediate personal outreach |
-| 🟠 HIGH | 50–74% | Targeted retention offer |
-| 🟡 MEDIUM | 25–49% | Onboarding / engagement nudge |
-| 🟢 LOW | < 25% | Monitor, upsell opportunity |
+The benchmark has no signup dates or historical monthly states. The SQL and heatmap group current records by tenure; they are **tenure-based retention summaries**, not acquisition-cohort retention curves.
 
----
+The What-If tab is an illustrative scenario calculator. Its assumed churn reduction is user-supplied and is not an experimentally measured intervention effect or campaign ROI.
 
-## 🎛️ Dashboard Tabs
+## Limitations and next steps
 
-| Tab | Content |
-|---|---|
-| **Overview** | Churn donut, contract bar, tenure bar, payment bar, scatter, cohort heatmap |
-| **Segment Analysis** | Filterable heatmap (Contract × Payment), service add-on churn bar |
-| **Risk Customers** | Tier distribution, scatter, sortable/filterable risk table |
-| **What-If Simulator** | Choose segment + discount % + assumed reduction → waterfall revenue impact |
+- Add dated customer snapshots and a future churn window to validate advance warning.
+- Calibrate probabilities and choose action thresholds using intervention costs.
+- Compare the logistic-regression baseline with other models and imbalance strategies.
+- Replace tenure bands with true acquisition cohorts if signup and status history become available.
+- Validate retention offers with eligible active customers, acceptance, uplift, and gross margin data.
 
----
-
-## 💡 Key Findings
-
-- Month-to-month customers churn at **~3× the rate** of two-year contract customers
-- Customers in **0–6 months tenure** have the highest churn — onboarding is critical
-- **Electronic check** payers churn significantly more than auto-pay customers
-- Customers **without add-on services** (TechSupport, OnlineSecurity) churn more
-- **High monthly charges + short tenure** = highest SHAP churn drivers
-
----
-
-*Built with: Python 3.11 · pandas · scikit-learn · SHAP · Plotly Dash · SQLite · fpdf2*
+Business findings from this benchmark are associations, not proof that a particular service, payment method, or contract causes churn.

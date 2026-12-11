@@ -138,15 +138,16 @@ class ChurnReport(FPDF):
         self.ln(2)
 
 
-def generate_report(metrics: dict, pred_df, sql_results: dict) -> str:
+def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
     """
     Build full PDF report.
 
     Parameters
     ----------
     metrics    : dict from model.run_model()
-    pred_df    : predictions DataFrame
+    pred_df    : scoring predictions DataFrame (does not contain the target)
     sql_results: dict of DataFrames from sql_runner.run_all_queries()
+    raw_df     : source records, used only for historical dataset KPIs
     """
     pdf = ChurnReport(orientation="P", unit="mm", format="A4")
     pdf.setup_fonts()
@@ -171,7 +172,7 @@ def generate_report(metrics: dict, pred_df, sql_results: dict) -> str:
     pdf.set_text_color(*ACCENT)
     pdf.ln(8)
     pdf.set_font("Arial", "", 14)
-    pdf.cell(0, 10, "Predictive Insights & Retention Strategy", align="C",
+    pdf.cell(0, 10, "Churn Classification & Retention Ideas", align="C",
              new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
     pdf.set_y(200)
@@ -189,8 +190,8 @@ def generate_report(metrics: dict, pred_df, sql_results: dict) -> str:
     pdf.add_page()
     pdf.set_y(16)
 
-    total    = len(pred_df)
-    churned  = (pred_df["ActualChurn"] == "Yes").sum()
+    total    = len(raw_df)
+    churned  = (raw_df["Churn"] == "Yes").sum()
     churn_r  = f"{100 * churned / total:.1f}%"
     critical = (pred_df["RiskTier"] == "CRITICAL").sum()
 
@@ -203,27 +204,29 @@ def generate_report(metrics: dict, pred_df, sql_results: dict) -> str:
 
     pdf.set_font("Arial", "", 10)
     pdf.multi_cell(0, 7,
-        "This report presents a data-driven analysis of customer churn across "
-        "the Telco customer base. Using machine learning (Logistic Regression + "
-        "SHAP explainability), SQL-based segmentation, and interactive dashboards, "
-        "we identify the key drivers of churn and recommend targeted retention strategies.")
+        "This report summarizes churn labels in the IBM Telco single-snapshot benchmark, "
+        "evaluates a Logistic Regression classifier on a held-out test split, and explains "
+        "the model's scores with SHAP. The dataset has no event dates, so this evaluation "
+        "does not establish advance warning. Segment patterns and retention ideas are "
+        "observational hypotheses, not measured intervention effects.")
     pdf.ln(3)
 
-    # Model performance
+    # Model performance: cross-validation is on the training partition; test
+    # metrics use the untouched 20% hold-out split.
     pdf.section_title("Model Performance")
-    roc = metrics.get("cv_roc_auc_mean", 0)
-    acc = metrics.get("cv_accuracy_mean", 0)
-    f1  = metrics.get("cv_f1_mean", 0)
+    performance_rows = [
+        ["Accuracy", f"{metrics['cv_accuracy_mean']:.4f} ± {metrics['cv_accuracy_std']:.4f}", f"{metrics['test_accuracy']:.4f}"],
+        ["Precision", f"{metrics['cv_precision_mean']:.4f} ± {metrics['cv_precision_std']:.4f}", f"{metrics['test_precision']:.4f}"],
+        ["Recall", f"{metrics['cv_recall_mean']:.4f} ± {metrics['cv_recall_std']:.4f}", f"{metrics['test_recall']:.4f}"],
+        ["F1", f"{metrics['cv_f1_mean']:.4f} ± {metrics['cv_f1_std']:.4f}", f"{metrics['test_f1']:.4f}"],
+        ["ROC-AUC", f"{metrics['cv_roc_auc_mean']:.4f} ± {metrics['cv_roc_auc_std']:.4f}", f"{metrics['test_roc_auc']:.4f}"],
+        ["PR-AUC", f"{metrics['cv_pr_auc_mean']:.4f} ± {metrics['cv_pr_auc_std']:.4f}", f"{metrics['test_pr_auc']:.4f}"],
+        ["Threshold", "-", f"{metrics['decision_threshold']:.2f} (provisional)"],
+    ]
     pdf.table(
-        headers=["Metric", "Cross-Validated Score"],
-        rows=[
-            ["ROC-AUC (5-fold CV)",  f"{roc:.4f}"],
-            ["Accuracy (5-fold CV)", f"{acc:.4f}"],
-            ["F1-Score (5-fold CV)", f"{f1:.4f}"],
-            ["Algorithm", "Logistic Regression (class_weight=balanced)"],
-            ["Validation", "5-Fold Stratified K-Fold"],
-        ],
-        col_widths=[90, 90],
+        headers=["Metric", "5-fold CV", "Held-out test"],
+        rows=performance_rows,
+        col_widths=[50, 65, 65],
     )
 
     # Risk Tier Distribution
@@ -277,12 +280,13 @@ def generate_report(metrics: dict, pred_df, sql_results: dict) -> str:
     # =========================================================================
     pdf.add_page()
     pdf.set_y(16)
-    pdf.section_title("SHAP Explainability -- Why Customers Churn")
+    pdf.section_title("SHAP -- Factors Affecting Model Scores")
     pdf.set_font("Arial", "", 10)
     pdf.multi_cell(0, 7,
-        "SHAP (SHapley Additive exPlanations) values show the contribution of each "
-        "feature to the model's churn prediction for every individual customer. "
-        "Red = pushes toward churn. Blue = reduces churn probability.")
+        "SHAP (SHapley Additive exPlanations) values show how each feature moved the "
+        "model's churn score for a row in this benchmark. These attributions explain "
+        "the model; they do not establish causes of customer behavior. "
+        "Red pushes the score toward churn; blue pushes it away.")
     pdf.ln(3)
 
     shap_path = os.path.join(FIG_DIR, "08_shap_summary.png")
@@ -291,31 +295,31 @@ def generate_report(metrics: dict, pred_df, sql_results: dict) -> str:
 
     cm_path = os.path.join(FIG_DIR, "09_confusion_matrix.png")
     if os.path.exists(cm_path):
-        pdf.add_figure(cm_path, "Figure 8: Confusion Matrix (train set)", w=100)
+        pdf.add_figure(cm_path, "Figure 8: Confusion Matrix (held-out test set)", w=100)
 
     # =========================================================================
     # PAGE 6 -- KEY FINDINGS & RECOMMENDATIONS
     # =========================================================================
     pdf.add_page()
     pdf.set_y(16)
-    pdf.section_title("Key Business Findings")
+    pdf.section_title("Benchmark Associations")
     pdf.bullet_list([
-        "Month-to-month contract customers show ~3x higher churn rate than two-year contract customers.",
-        "Customers in the 0-6 month tenure window have the highest churn risk -- onboarding is critical.",
-        "High monthly charges are positively correlated with churn; mean charge for churners is significantly higher.",
-        "Electronic check payment method is associated with the highest churn rate across all payment types.",
-        "Customers without add-on services (OnlineSecurity, TechSupport) churn at a higher rate.",
-        f"{(pred_df['RiskTier'] == 'CRITICAL').sum()} customers are classified as CRITICAL risk (>=75% churn probability).",
+        "Month-to-month customers have a 42.7% churn-label rate versus 2.8% for two-year customers in this snapshot (about 15x). This is an association, not a contract effect.",
+        "The 0-6 month tenure band has the highest churn-label rate; the dataset does not show when those customers were acquired.",
+        "Higher monthly charges are associated with churn labels in this benchmark.",
+        "Electronic check customers have the highest churn-label rate among payment methods.",
+        "Customers without OnlineSecurity or TechSupport have higher churn-label rates in this snapshot.",
+        f"{(pred_df['RiskTier'] == 'CRITICAL').sum()} benchmark records score CRITICAL (>=75%); tiers are provisional and uncalibrated.",
     ])
 
-    pdf.section_title("Retention Recommendations")
+    pdf.section_title("Candidate Retention Experiments")
     pdf.bullet_list([
-        "Contract Migration Campaign: Offer 15-20% discount to month-to-month customers who upgrade to annual contracts.",
-        "New User Onboarding Program: Dedicated onboarding calls and check-ins for customers in their first 90 days.",
-        "High-Value Customer Retention: Proactive outreach for CRITICAL-tier customers with personalised retention offers.",
-        "Payment Method Incentive: Offer 5% bill credit to customers who switch from electronic check to auto-pay.",
-        "Service Bundling: Bundle OnlineSecurity + TechSupport at a discount -- reduces churn and increases ARPU.",
-        "Early Warning System: Integrate churn probability scores into CRM for sales team to act on CRITICAL/HIGH tiers.",
+        "Test a contract-migration offer for month-to-month customers and measure incremental retention against a control group.",
+        "Evaluate onboarding check-ins for new customers with a controlled pilot.",
+        "Treat risk-tier outreach as a pilot idea only; calibrate and prospectively validate scores before prioritizing customers.",
+        "Test an auto-pay incentive for electronic-check customers and include the credit cost in the evaluation.",
+        "Test whether bundling OnlineSecurity and TechSupport changes retention and gross margin.",
+        "Do not use this snapshot as an early-warning CRM feed; dated customer histories and forward validation are required first.",
     ], colour=DARK_BLUE)
 
     # SQL snapshot
@@ -323,10 +327,18 @@ def generate_report(metrics: dict, pred_df, sql_results: dict) -> str:
     key = "01_churn_by_contract"
     if key in sql_results:
         cdf = sql_results[key]
-        headers = list(cdf.columns)
-        rows    = [[str(v) for v in row] for _, row in cdf.iterrows()]
-        col_w   = [180 // len(headers)] * len(headers)
-        pdf.table(headers, rows, col_w)
+        headers = ["Contract", "Customers", "Churned", "Churn %", "Charges / mo"]
+        rows = [
+            [
+                str(row["Contract"]),
+                f"{int(row['total_customers']):,}",
+                f"{int(row['churned']):,}",
+                f"{row['churn_rate_pct']:.1f}%",
+                f"${row['monthly_revenue_lost']:,.0f}",
+            ]
+            for _, row in cdf.iterrows()
+        ]
+        pdf.table(headers, rows, [42, 34, 30, 34, 40])
 
     # =========================================================================
     # OUTPUT
