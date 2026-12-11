@@ -858,5 +858,8 @@ def update_value_forecast(margin_pct, remaining_months, cac, monthly_churn_pct):
 if __name__ == "__main__":
     print("\n  🚀 Customer Churn Dashboard")
     print("  ▶ Open http://localhost:8050 in your browser\n")
-    app.run(debug=True, port=8050)
+    debug = os.getenv("DASH_DEBUG", "false").strip().lower() in {"1", "true", "yes", "on"}
+    host = os.getenv("DASH_HOST", "127.0.0.1")
+    port = int(os.getenv("DASH_PORT", "8050"))
+    app.run(debug=debug, host=host, port=port)
 

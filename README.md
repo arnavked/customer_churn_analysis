@@ -1,6 +1,6 @@
 # Customer Churn Analysis & Retention Strategy
 
-> **Python · SQL · scikit-learn · SHAP · Plotly Dash**
+> **Python · SQL · scikit-learn · SHAP · FastAPI · Plotly Dash · Docker**
 
 A reproducible portfolio project for analyzing churn labels in the IBM Telco customer snapshot. It includes data checks, feature engineering, SQL summaries, Logistic Regression and Random Forest comparisons, calibrated held-out evaluation, SHAP explanations, scenario analysis, a dashboard, and a PDF report.
 
@@ -96,3 +96,21 @@ The Value & Forecast tab shows a proxy CLV calculated from monthly charges, an a
 - Replace scenario inputs with measured offer acceptance, incremental lift, gross margin, CLV, and CAC data.
 
 Business findings from this benchmark are associations, not proof that a particular service, payment method, or contract causes churn.
+
+## API, monitoring, CI, and deployment
+
+The optional FastAPI service scores batches of up to 500 raw customer records. It validates the Telco fields, does not accept Churn labels, and returns a probability, thresholded decision, and learned risk tier. Run the training pipeline first so the model artifact exists:
+
+    python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+
+The health endpoint is at /health and the local API schema is at /docs. Prediction requests are recorded in a local SQLite database with only a prediction ID, timestamp, score, and predicted class. Raw customer features are not saved by the monitor. The protected /outcomes endpoint accepts delayed labels, and /monitoring/summary reports score-distribution drift against training OOF scores plus performance metrics when at least 20 outcomes have arrived. Set MONITORING_API_KEY to enable those two endpoints; both require the X-Monitoring-Token header. PSI bands are heuristic indicators, not a validated alert policy.
+
+GitHub Actions runs the existing pytest suite on pushes to main, pull requests, and manual workflow runs.
+
+To run the whole stack in Docker Compose, copy .env.example to .env, set a long random MONITORING_API_KEY if delayed-outcome monitoring is needed, and run:
+
+    docker compose up --build
+
+Compose runs the data pipeline first, then starts the API and dashboard with persistent data and report volumes. By default, ports 8000 and 8050 bind to localhost. See DEPLOYMENT.md for server setup and the security requirements before exposing services through a reverse proxy.
+
+The Compose setup is ready for a Docker host. Publishing a public instance still requires choosing a hosting provider and configuring its persistent storage, domain, TLS, and access controls.

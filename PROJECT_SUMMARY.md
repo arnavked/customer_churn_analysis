@@ -75,3 +75,12 @@ The training-fold charge_ratio ablation produced CV PR-AUC 0.6729 with the featu
 - Experimentally measured offer acceptance and incremental retention lift
 - Gross margin, customer lifetime, and acquisition-cost data for financial estimates
 
+## Software and deployment
+
+- The PDF generator uses Unicode-capable DejaVu Sans fonts shipped with Matplotlib rather than Windows-only font paths.
+- Dash debug mode is off by default. Host, port, and local debug mode can be configured through environment variables.
+- GitHub Actions installs the development requirements and runs the existing pytest suite.
+- Docker Compose provides a one-shot pipeline service followed by the FastAPI scoring service and Dash dashboard. The dashboard runs under Gunicorn in the container. Data and reports persist in named volumes, and host ports bind to localhost by default.
+- FastAPI validates raw records, excludes actual churn labels, and records only prediction IDs, timestamps, probabilities, and decisions for monitoring. A protected feedback endpoint accepts later outcomes; monitoring reports score drift and evaluation metrics after enough labels arrive.
+- The Compose stack is self-hostable. A public cloud deployment still requires a selected provider, persistent storage, TLS, and access control. The scoring route has no built-in authentication and must not be exposed directly to an untrusted network.
+

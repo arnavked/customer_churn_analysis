@@ -1,22 +1,24 @@
 """
 Customer Churn Analysis -- Auto PDF Report Generator
 Generates a professional business PDF from model results and charts.
-Uses Arial (Unicode TTF) to support all characters on Windows.
+Uses the DejaVu Sans fonts bundled with Matplotlib on every supported platform.
 """
 
 import os
 from datetime import datetime
+import matplotlib
 from fpdf import FPDF, XPos, YPos
 
 BASE_DIR  = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIG_DIR   = os.path.join(BASE_DIR, "reports", "figures")
 REPORT_PATH = os.path.join(BASE_DIR, "reports", "churn_report.pdf")
 
-# Windows system fonts (Unicode TTF -- supports all characters)
-FONT_DIR   = r"C:\Windows\Fonts"
-FONT_REG   = os.path.join(FONT_DIR, "Arial.ttf")
-FONT_BOLD  = os.path.join(FONT_DIR, "Arialbd.ttf")
-FONT_ITALIC= os.path.join(FONT_DIR, "Ariali.ttf")
+# Matplotlib ships these Unicode-capable fonts on Windows, macOS, and Linux.
+FONT_FAMILY = "DejaVu"
+FONT_DIR = os.path.join(matplotlib.get_data_path(), "fonts", "ttf")
+FONT_REG = os.path.join(FONT_DIR, "DejaVuSans.ttf")
+FONT_BOLD = os.path.join(FONT_DIR, "DejaVuSans-Bold.ttf")
+FONT_ITALIC = os.path.join(FONT_DIR, "DejaVuSans-Oblique.ttf")
 
 # Colors (R, G, B)
 DARK_BLUE  = (30,  55,  90)
@@ -30,10 +32,14 @@ BLACK      = (30,  30,  30)
 class ChurnReport(FPDF):
 
     def setup_fonts(self):
-        """Register Unicode-capable Arial fonts."""
-        self.add_font("Arial",  "",  FONT_REG)
-        self.add_font("Arial",  "B", FONT_BOLD)
-        self.add_font("Arial",  "I", FONT_ITALIC)
+        """Register Matplotlib's portable Unicode-capable DejaVu Sans fonts."""
+        missing = [path for path in (FONT_REG, FONT_BOLD, FONT_ITALIC)
+                   if not os.path.isfile(path)]
+        if missing:
+            raise FileNotFoundError(f"Required report font files are missing: {missing}")
+        self.add_font(FONT_FAMILY, "", FONT_REG)
+        self.add_font(FONT_FAMILY, "B", FONT_BOLD)
+        self.add_font(FONT_FAMILY, "I", FONT_ITALIC)
 
     # -- Header ---------------------------------------------------------------
     def header(self):
@@ -42,7 +48,7 @@ class ChurnReport(FPDF):
         self.set_fill_color(*DARK_BLUE)
         self.rect(0, 0, 210, 12, "F")
         self.set_text_color(*WHITE)
-        self.set_font("Arial", "B", 9)
+        self.set_font("DejaVu", "B", 9)
         self.set_xy(10, 3)
         self.cell(0, 6, "Customer Churn Analysis Report", align="L",
                   new_x=XPos.LMARGIN, new_y=YPos.NEXT)
@@ -57,7 +63,7 @@ class ChurnReport(FPDF):
         self.set_line_width(0.3)
         self.line(10, self.get_y(), 200, self.get_y())
         self.set_y(-11)
-        self.set_font("Arial", "I", 8)
+        self.set_font("DejaVu", "I", 8)
         self.set_text_color(130, 130, 130)
         self.cell(0, 6,
                   f"Page {self.page_no()}  |  Generated {datetime.now().strftime('%B %d, %Y')}",
@@ -69,7 +75,7 @@ class ChurnReport(FPDF):
         self.ln(4)
         self.set_fill_color(*MID_BLUE)
         self.set_text_color(*WHITE)
-        self.set_font("Arial", "B", 12)
+        self.set_font("DejaVu", "B", 12)
         self.cell(0, 9, f"  {title}", fill=True,
                   new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         self.set_text_color(*BLACK)
@@ -85,11 +91,11 @@ class ChurnReport(FPDF):
             self.set_xy(x, self.get_y())
             self.set_fill_color(*colour)
             self.set_text_color(*WHITE)
-            self.set_font("Arial", "B", 14)
+            self.set_font("DejaVu", "B", 14)
             self.cell(card_w, card_h // 2, value, fill=True, align="C",
                       new_x=XPos.RIGHT, new_y=YPos.TOP)
             self.set_xy(x, self.get_y() + card_h // 2)
-            self.set_font("Arial", "", 8)
+            self.set_font("DejaVu", "", 8)
             self.cell(card_w, card_h // 2, label, fill=True, align="C",
                       new_x=XPos.RIGHT, new_y=YPos.TOP)
         self.ln(card_h + 6)
@@ -101,7 +107,7 @@ class ChurnReport(FPDF):
             col_widths = [180 // len(headers)] * len(headers)
         self.set_fill_color(*MID_BLUE)
         self.set_text_color(*WHITE)
-        self.set_font("Arial", "B", 9)
+        self.set_font("DejaVu", "B", 9)
         for h, w in zip(headers, col_widths):
             self.cell(w, 8, h, border=0, fill=True, align="C")
         self.ln()
@@ -109,7 +115,7 @@ class ChurnReport(FPDF):
         for i, row in enumerate(rows):
             fill_color = LIGHT_GREY if i % 2 == 0 else WHITE
             self.set_fill_color(*fill_color)
-            self.set_font("Arial", "", 9)
+            self.set_font("DejaVu", "", 9)
             for val, w in zip(row, col_widths):
                 self.cell(w, 7, str(val), border=0, fill=True, align="C")
             self.ln()
@@ -122,7 +128,7 @@ class ChurnReport(FPDF):
         self.set_x(self.l_margin)
         self.image(path, x=self.l_margin, w=w)
         if caption:
-            self.set_font("Arial", "I", 8)
+            self.set_font("DejaVu", "I", 8)
             self.set_text_color(100, 100, 100)
             self.cell(0, 5, caption, align="C",
                       new_x=XPos.LMARGIN, new_y=YPos.NEXT)
@@ -132,7 +138,7 @@ class ChurnReport(FPDF):
     # -- Bullet list ----------------------------------------------------------
     def bullet_list(self, items: list, colour=None):
         self.set_text_color(*BLACK)
-        self.set_font("Arial", "", 10)
+        self.set_font("DejaVu", "", 10)
         for item in items:
             self.multi_cell(180, 6, f"-  {item}")
             self.ln(1)
@@ -164,7 +170,7 @@ def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
 
     pdf.set_y(70)
     pdf.set_text_color(*WHITE)
-    pdf.set_font("Arial", "B", 28)
+    pdf.set_font("DejaVu", "B", 28)
     pdf.cell(0, 14, "Customer Churn", align="C",
              new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.cell(0, 14, "Analysis Report", align="C",
@@ -172,13 +178,13 @@ def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
 
     pdf.set_text_color(*ACCENT)
     pdf.ln(8)
-    pdf.set_font("Arial", "", 14)
+    pdf.set_font("DejaVu", "", 14)
     pdf.cell(0, 10, "Churn Classification & Retention Ideas", align="C",
              new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
     pdf.set_y(200)
     pdf.set_text_color(180, 180, 200)
-    pdf.set_font("Arial", "", 10)
+    pdf.set_font("DejaVu", "", 10)
     pdf.cell(0, 8, f"Generated: {datetime.now().strftime('%B %d, %Y')}", align="C",
              new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.cell(0, 8, "Tools: Python | SQL | SHAP | scikit-learn | Plotly Dash", align="C",
@@ -203,7 +209,7 @@ def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
         ("Top-Decile Score Band", f"{critical:,}", (180, 60, 60)),
     ])
 
-    pdf.set_font("Arial", "", 10)
+    pdf.set_font("DejaVu", "", 10)
     pdf.multi_cell(0, 7,
         "This report summarizes churn labels in the IBM Telco single-snapshot benchmark, "
         "compares candidate classifiers, calibrates the selected model, and evaluates it "
@@ -231,7 +237,7 @@ def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
         rows=performance_rows,
         col_widths=[75, 105],
     )
-    pdf.set_font("Arial", "", 9)
+    pdf.set_font("DejaVu", "", 9)
     pdf.multi_cell(
         0, 5,
         f"Selected candidate: {metrics['selected_model']} "
@@ -258,7 +264,7 @@ def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
     )
     fp = metrics["test_confusion_matrix"][0][1]
     fn = metrics["test_confusion_matrix"][1][0]
-    pdf.set_font("Arial", "", 9)
+    pdf.set_font("DejaVu", "", 9)
     pdf.multi_cell(
         0, 5,
         f"Held-out errors: {fp} false positives and {fn} false negatives. "
@@ -303,7 +309,7 @@ def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
     pdf.add_page()
     pdf.set_y(16)
     pdf.section_title("SHAP -- Factors Affecting Model Scores")
-    pdf.set_font("Arial", "", 10)
+    pdf.set_font("DejaVu", "", 10)
     pdf.multi_cell(0, 7,
         "SHAP (SHapley Additive exPlanations) values show how each feature moved the "
         "selected base classifier's score for a row in this benchmark, before sigmoid "
@@ -322,7 +328,7 @@ def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
     pdf.add_page()
     pdf.set_y(16)
     pdf.section_title("Probability Calibration")
-    pdf.set_font("Arial", "", 10)
+    pdf.set_font("DejaVu", "", 10)
     pdf.multi_cell(
         0, 7,
         "The selected model uses sigmoid calibration fitted on training folds. "
