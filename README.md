@@ -101,7 +101,7 @@ Business findings from this benchmark are associations, not proof that a particu
 
 The optional FastAPI service scores batches of up to 500 raw customer records. It validates the Telco fields, does not accept Churn labels, and returns a probability, thresholded decision, and learned risk tier. Run the training pipeline first so the model artifact exists:
 
-    python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+    python -m uvicorn churn_api.main:app --host 127.0.0.1 --port 8000
 
 The health endpoint is at /health and the local API schema is at /docs. Prediction requests are recorded in a local SQLite database with only a prediction ID, timestamp, score, and predicted class. Raw customer features are not saved by the monitor. The protected /outcomes endpoint accepts delayed labels, and /monitoring/summary reports score-distribution drift against training OOF scores plus performance metrics when at least 20 outcomes have arrived. Set MONITORING_API_KEY to enable those two endpoints; both require the X-Monitoring-Token header. PSI bands are heuristic indicators, not a validated alert policy.
 

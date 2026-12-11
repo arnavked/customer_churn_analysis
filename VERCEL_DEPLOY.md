@@ -2,6 +2,7 @@
 
 This repository deploys as one Vercel container. The container serves the Dash
 dashboard at `/` and the FastAPI endpoints at their existing paths.
+The FastAPI package is under `churn_api/` so Vercel does not also package it as a separate function.
 
 ## Before importing
 

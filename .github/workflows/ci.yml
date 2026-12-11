@@ -36,7 +36,7 @@ jobs:
         run: python -m compileall -q api src dashboard main.py
 
       - name: Import scoring API
-        run: python -c "import api.main"
+        run: python -c "import churn_api.main"
 
       - name: Run tests
         run: python -m pytest -q

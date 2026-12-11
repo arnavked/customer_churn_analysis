@@ -6,7 +6,7 @@ import os
 from starlette.middleware.wsgi import WSGIMiddleware
 from starlette.responses import JSONResponse
 
-from api.main import app
+from churn_api.main import app
 from dashboard.app import server as dashboard_server
 
 
