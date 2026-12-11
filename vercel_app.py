@@ -13,12 +13,12 @@ from dashboard.app import server as dashboard_server
 class PredictionKeyMiddleware:
     """Keep public deployments from exposing an unauthenticated scoring route."""
 
-    def __init__(self, application):
-        self.application = application
+    def __init__(self, app):
+        self.app = app
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope.get("path") != "/predict":
-            await self.application(scope, receive, send)
+            await self.app(scope, receive, send)
             return
 
         expected_key = os.getenv("PREDICTION_API_KEY", "")
@@ -47,7 +47,7 @@ class PredictionKeyMiddleware:
             await response(scope, receive, send)
             return
 
-        await self.application(scope, receive, send)
+        await self.app(scope, receive, send)
 
 
 # Keep the API routes first; Dash handles the remaining paths at "/".
