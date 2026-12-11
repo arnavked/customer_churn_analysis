@@ -2,20 +2,22 @@
 
 > **Python · SQL · scikit-learn · SHAP · Plotly Dash**
 
-A reproducible portfolio project for analyzing and classifying churn labels in the IBM Telco customer snapshot. It includes data checks, feature engineering, SQL summaries, a logistic-regression baseline, held-out evaluation, SHAP explanations, a dashboard, and a PDF report.
+A reproducible portfolio project for analyzing churn labels in the IBM Telco customer snapshot. It includes data checks, feature engineering, SQL summaries, Logistic Regression and Random Forest comparisons, calibrated held-out evaluation, SHAP explanations, scenario analysis, a dashboard, and a PDF report.
 
 This benchmark has one customer snapshot and a churn label. It does **not** contain event dates or a future prediction horizon, so the model is not validated as an early-warning system.
 
 ## What the pipeline produces
 
-- SQL churn and charge summaries by contract, tenure band, internet service, and payment method
-- EDA charts and a tenure-band retention summary
-- 5-fold cross-validation and out-of-fold predictions on the training partition
+- SQL churn and charge summaries by contract, tenure band, internet service, and payment method. Churned-customer monthly charges are labelled as an associated run-rate, not future revenue lost.
+- EDA charts and current active-share summaries by tenure band; these are not acquisition cohorts
+- Candidate model and class-weight comparisons using 5-fold CV on the training partition
+- Calibrated out-of-fold probabilities, cost-based threshold scenarios, a calibration curve, and Brier score
+- A held-out error file for reviewing false positives and false negatives
 - Metrics and a confusion matrix on a held-out test partition
 - A model pipeline that contains imputation, scaling, and one-hot encoding
 - churn_predictions.csv for scoring records, without the actual churn label
 - Separate churn_oof_predictions.csv and churn_test_predictions.csv evaluation files, which include labels
-- A SHAP summary, PDF report, and four-tab Plotly Dash dashboard
+- A SHAP summary, PDF report, and five-tab Plotly Dash dashboard
 
 ## Quick start
 
@@ -40,7 +42,7 @@ The project uses the IBM Telco Customer Churn benchmark (7,043 customer records 
 |---|---|
 | tenure_group | Tenure bands used for summaries and as a categorical model feature |
 | charge_ratio | MonthlyCharges / TotalCharges; a proxy related to tenure and current spend |
-| service_count | Count of active phone, internet, line, and add-on service fields |
+| service_count | Count of active base-service and add-on fields: PhoneService, MultipleLines, InternetService, and six add-on fields. It is not an add-on-only count. |
 | TotalCharges | Blank values are imputed as MonthlyCharges × tenure |
 
 Raw records are checked for the required schema, unique customer IDs, valid churn labels, recognized categories, and valid numeric ranges. Blank TotalCharges values are allowed and imputed.
@@ -49,14 +51,20 @@ Raw records are checked for the required schema, unique customer IDs, valid chur
 
 | Detail | Implementation |
 |---|---|
-| Baseline | Logistic Regression with class weighting |
+| Candidates | Logistic Regression and Random Forest, each compared with and without class weighting |
 | Numeric features | Median imputation and standard scaling |
 | Categorical features | Most-frequent imputation and one-hot encoding with unknown categories ignored |
 | Validation | Stratified 80/20 train/test split; 5-fold CV and OOF predictions on the training partition |
-| Test metrics | Accuracy, precision, recall, F1, ROC-AUC, PR-AUC, and confusion matrix |
-| Risk tiers | Provisional score bands at 25%, 50%, and 75%; probabilities are not calibrated |
+| Candidate selection | Highest mean PR-AUC in 5-fold CV on the training partition |
+| Calibration | Sigmoid calibration fitted within training folds; report includes held-out Brier score and calibration curve |
+| Test metrics | Accuracy, precision, recall, F1, ROC-AUC, PR-AUC, Brier score, and confusion matrix |
+| Decision threshold | Selected by weighted error cost on cross-validated training predictions; the default uses equal relative costs until business costs are supplied |
+| Risk score bands | P50, P75, and P90 thresholds from training OOF probabilities; they are relative score ranks, not absolute churn probabilities |
+| Feature analysis | Training-fold ablation compares CV PR-AUC with and without charge_ratio |
 
-The final model is refit on the full benchmark for scoring. Scores generated for those same benchmark records are in-sample and should not be used as evidence of generalization. The separate test and out-of-fold files are the evaluation outputs.
+The final selected model and calibrator are refit on the full benchmark for scoring. Scores generated for those same benchmark records are in-sample and should not be used as evidence of generalization. The separate test and out-of-fold files are the evaluation outputs. Candidate selection, threshold tuning, and the charge_ratio ablation use only the training partition; the held-out test set remains for final evaluation. This version compares unweighted models with class-weighted models; it does not evaluate resampling.
+
+SHAP values explain the selected base classifier score before the final sigmoid calibration. They explain model behavior, not customer causes.
 
 To score an unlabeled batch with the saved model:
 
@@ -70,16 +78,21 @@ To score an unlabeled batch with the saved model:
 
 ## SQL and dashboard notes
 
-The benchmark has no signup dates or historical monthly states. The SQL and heatmap group current records by tenure; they are **tenure-based retention summaries**, not acquisition-cohort retention curves.
+The benchmark has no signup dates or historical monthly states. The SQL and dashboard group current records by tenure; they are **tenure-band status summaries**, not acquisition-cohort retention curves.
 
-The What-If tab is an illustrative scenario calculator. Its assumed churn reduction is user-supplied and is not an experimentally measured intervention effect or campaign ROI.
+TotalCharges is historical spend. MonthlyCharges on churn-labeled rows is the monthly charge amount associated with those records in the snapshot; neither measure establishes future revenue lost. Future revenue at risk needs dated customer states and an explicit forecast horizon.
+
+The What-If tab targets active customers in selected high-score bands. It asks for offer acceptance, incremental retention lift, discount, gross margin, horizon, and campaign cost. Its retention lift is an assumption, not a causal estimate. The displayed net benefit and ROI are scenario results, not measured campaign performance.
+
+The Value & Forecast tab shows a proxy CLV calculated from monthly charges, an assumed gross margin, and user-supplied remaining months. CAC is also a user input. The revenue forecast applies a user-supplied monthly attrition assumption; it does not treat the snapshot churn label as a monthly rate. Service breadth is shown as an engagement proxy, not observed usage.
 
 ## Limitations and next steps
 
 - Add dated customer snapshots and a future churn window to validate advance warning.
-- Calibrate probabilities and choose action thresholds using intervention costs.
-- Compare the logistic-regression baseline with other models and imbalance strategies.
+- Replace normalized threshold cost defaults with observed intervention and missed-churn costs.
+- Validate calibrated probabilities and model rankings on later dated customer snapshots.
+- Evaluate a resampling method if the training-only class-weight comparison does not meet a stated recall or cost objective.
 - Replace tenure bands with true acquisition cohorts if signup and status history become available.
-- Validate retention offers with eligible active customers, acceptance, uplift, and gross margin data.
+- Replace scenario inputs with measured offer acceptance, incremental lift, gross margin, CLV, and CAC data.
 
 Business findings from this benchmark are associations, not proof that a particular service, payment method, or contract causes churn.

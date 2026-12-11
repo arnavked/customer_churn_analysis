@@ -149,22 +149,23 @@ def plot_correlation_heatmap(df: pd.DataFrame) -> str:
     return _save(fig, "05_correlation_heatmap.png")
 
 
-# ── 6. Cohort Retention Heatmap ──────────────────────────────────────────────
-def plot_cohort_retention(sql_results: dict) -> str:
-    key = "04_cohort_retention"
+# ── 6. Current Active Share by Tenure Band ───────────────────────────────────
+def plot_tenure_active_share(sql_results: dict) -> str:
+    key = "04_tenure_band_status"
     if key not in sql_results:
-        print("[eda] Cohort data not found, skipping.")
+        print("[eda] Tenure-band data not found, skipping.")
         return ""
     cdf = sql_results[key].copy()
-    cdf = cdf.set_index("cohort")[["retention_rate_pct"]].T
+    cdf = cdf.set_index("tenure_band")[["snapshot_active_share_pct"]].T
 
     fig, ax = plt.subplots(figsize=(10, 2.5))
     sns.heatmap(cdf, annot=True, fmt=".1f", cmap="YlGn",
-                ax=ax, linewidths=0.5, cbar_kws={"label": "Retention %"},
+                ax=ax, linewidths=0.5, cbar_kws={"label": "Currently active (%)"},
                 annot_kws={"size": 12, "weight": "bold"})
-    ax.set_title("Cohort Retention Rate by Tenure Group", fontsize=14, fontweight="bold")
-    ax.set_yticklabels(["Retention %"], rotation=0)
-    return _save(fig, "06_cohort_retention_heatmap.png")
+    ax.set_title("Currently Active Share by Tenure Band (Snapshot)",
+                 fontsize=14, fontweight="bold")
+    ax.set_yticklabels(["Active share %"], rotation=0)
+    return _save(fig, "06_tenure_active_share.png")
 
 
 # ── 7. Churn by Payment Method ───────────────────────────────────────────────
@@ -205,7 +206,7 @@ def run_eda(df: pd.DataFrame, sql_results: dict = None) -> list:
     if "tenure_group" in df.columns:
         paths.append(plot_churn_by_tenure(df))
     paths.append(plot_correlation_heatmap(df))
-    paths.append(plot_cohort_retention(sql_results))
+    paths.append(plot_tenure_active_share(sql_results))
     paths.append(plot_churn_by_payment(df))
     print(f"[eda] Generated {len(paths)} figures → {FIG_DIR}")
     return paths

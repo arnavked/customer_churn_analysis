@@ -119,7 +119,8 @@ class ChurnReport(FPDF):
     def add_figure(self, path: str, caption: str = "", w: int = 170):
         if not os.path.exists(path):
             return
-        self.image(path, x=None, w=w)
+        self.set_x(self.l_margin)
+        self.image(path, x=self.l_margin, w=w)
         if caption:
             self.set_font("Arial", "I", 8)
             self.set_text_color(100, 100, 100)
@@ -199,13 +200,14 @@ def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
     pdf.kpi_row([
         ("Total Customers", f"{total:,}",  MID_BLUE),
         ("Churn Rate",      churn_r,       ACCENT),
-        ("Critical Risk",   f"{critical:,}", (180, 60, 60)),
+        ("Top-Decile Score Band", f"{critical:,}", (180, 60, 60)),
     ])
 
     pdf.set_font("Arial", "", 10)
     pdf.multi_cell(0, 7,
         "This report summarizes churn labels in the IBM Telco single-snapshot benchmark, "
-        "evaluates a Logistic Regression classifier on a held-out test split, and explains "
+        "compares candidate classifiers, calibrates the selected model, and evaluates it "
+        "on a held-out test split. It also explains "
         "the model's scores with SHAP. The dataset has no event dates, so this evaluation "
         "does not establish advance warning. Segment patterns and retention ideas are "
         "observational hypotheses, not measured intervention effects.")
@@ -215,32 +217,52 @@ def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
     # metrics use the untouched 20% hold-out split.
     pdf.section_title("Model Performance")
     performance_rows = [
-        ["Accuracy", f"{metrics['cv_accuracy_mean']:.4f} ± {metrics['cv_accuracy_std']:.4f}", f"{metrics['test_accuracy']:.4f}"],
-        ["Precision", f"{metrics['cv_precision_mean']:.4f} ± {metrics['cv_precision_std']:.4f}", f"{metrics['test_precision']:.4f}"],
-        ["Recall", f"{metrics['cv_recall_mean']:.4f} ± {metrics['cv_recall_std']:.4f}", f"{metrics['test_recall']:.4f}"],
-        ["F1", f"{metrics['cv_f1_mean']:.4f} ± {metrics['cv_f1_std']:.4f}", f"{metrics['test_f1']:.4f}"],
-        ["ROC-AUC", f"{metrics['cv_roc_auc_mean']:.4f} ± {metrics['cv_roc_auc_std']:.4f}", f"{metrics['test_roc_auc']:.4f}"],
-        ["PR-AUC", f"{metrics['cv_pr_auc_mean']:.4f} ± {metrics['cv_pr_auc_std']:.4f}", f"{metrics['test_pr_auc']:.4f}"],
-        ["Threshold", "-", f"{metrics['decision_threshold']:.2f} (provisional)"],
+        ["Accuracy", f"{metrics['test_accuracy']:.4f}"],
+        ["Precision", f"{metrics['test_precision']:.4f}"],
+        ["Recall", f"{metrics['test_recall']:.4f}"],
+        ["F1", f"{metrics['test_f1']:.4f}"],
+        ["ROC-AUC", f"{metrics['test_roc_auc']:.4f}"],
+        ["PR-AUC", f"{metrics['test_pr_auc']:.4f}"],
+        ["Brier score", f"{metrics['test_brier']:.4f}"],
+        ["Decision threshold", f"{metrics['decision_threshold']:.3f} (chosen on training OOF)"],
     ]
     pdf.table(
-        headers=["Metric", "5-fold CV", "Held-out test"],
+        headers=["Held-out test metric", "Value"],
         rows=performance_rows,
-        col_widths=[50, 65, 65],
+        col_widths=[75, 105],
+    )
+    pdf.set_font("Arial", "", 9)
+    pdf.multi_cell(
+        0, 5,
+        f"Selected candidate: {metrics['selected_model']} "
+        f"(class weight: {metrics['selected_class_weight']}). "
+        f"Threshold costs use {metrics['false_negative_cost']:g} normalized units "
+        f"per missed churn and {metrics['false_positive_cost']:g} per false alarm; "
+        "replace these defaults with measured business costs before operational use.",
     )
 
-    # Risk Tier Distribution
-    pdf.section_title("Risk Tier Distribution")
-    tier_counts = pred_df["RiskTier"].value_counts()
-    rows = [[tier, str(tier_counts.get(tier, 0)),
-             f"{100 * tier_counts.get(tier, 0) / total:.1f}%",
-             {"CRITICAL": ">=75%", "HIGH": "50-74%",
-              "MEDIUM": "25-49%", "LOW": "<25%"}.get(tier, "")]
-            for tier in ["CRITICAL", "HIGH", "MEDIUM", "LOW"]]
+    pdf.section_title("Candidate Model Comparison (Training CV)")
+    comparison_rows = [
+        [
+            row["model_name"],
+            row["class_weight"] or "none",
+            f"{row['cv_pr_auc_mean']:.4f} ± {row['cv_pr_auc_std']:.3f}",
+            f"{row['cv_roc_auc_mean']:.4f}",
+        ]
+        for row in metrics["model_comparison"]
+    ]
     pdf.table(
-        headers=["Risk Tier", "Customers", "Share", "Probability Range"],
-        rows=rows,
-        col_widths=[45, 45, 45, 45],
+        headers=["Model", "Class weight", "PR-AUC", "ROC-AUC"],
+        rows=comparison_rows,
+        col_widths=[50, 35, 55, 40],
+    )
+    fp = metrics["test_confusion_matrix"][0][1]
+    fn = metrics["test_confusion_matrix"][1][0]
+    pdf.set_font("Arial", "", 9)
+    pdf.multi_cell(
+        0, 5,
+        f"Held-out errors: {fp} false positives and {fn} false negatives. "
+        "The row-level review file is data/processed/churn_test_errors.csv.",
     )
 
     # =========================================================================
@@ -250,14 +272,14 @@ def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
     pdf.set_y(16)
     pdf.section_title("Exploratory Data Analysis")
 
-    for fname, caption in [
-        ("01_churn_donut.png",           "Figure 1: Overall churn distribution"),
-        ("02_churn_by_contract.png",     "Figure 2: Churn rate by contract type"),
-        ("03_monthly_charges_violin.png","Figure 3: Monthly charges distribution by churn status"),
+    for fname, caption, width in [
+        ("01_churn_donut.png",            "Figure 1: Overall churn distribution", 95),
+        ("02_churn_by_contract.png",      "Figure 2: Churn rate by contract type", 115),
+        ("03_monthly_charges_violin.png", "Figure 3: Monthly charges by churn status", 115),
     ]:
         path = os.path.join(FIG_DIR, fname)
         if os.path.exists(path):
-            pdf.add_figure(path, caption, w=170)
+            pdf.add_figure(path, caption, w=width)
 
     # =========================================================================
     # PAGE 4 -- SEGMENT ANALYSIS
@@ -267,13 +289,13 @@ def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
     pdf.section_title("Segment Analysis")
 
     for fname, caption in [
-        ("04_churn_by_tenure.png",          "Figure 4: Churn rate by tenure group"),
-        ("06_cohort_retention_heatmap.png", "Figure 5: Cohort retention heatmap"),
-        ("07_churn_by_payment.png",         "Figure 6: Churn rate by payment method"),
+        ("04_churn_by_tenure.png", "Figure 4: Churn rate by tenure group"),
+        ("06_tenure_active_share.png", "Figure 5: Current active share by tenure band (snapshot)"),
+        ("07_churn_by_payment.png", "Figure 6: Churn rate by payment method"),
     ]:
         path = os.path.join(FIG_DIR, fname)
         if os.path.exists(path):
-            pdf.add_figure(path, caption, w=170)
+            pdf.add_figure(path, caption, w=140)
 
     # =========================================================================
     # PAGE 5 -- SHAP + CONFUSION MATRIX
@@ -284,8 +306,9 @@ def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
     pdf.set_font("Arial", "", 10)
     pdf.multi_cell(0, 7,
         "SHAP (SHapley Additive exPlanations) values show how each feature moved the "
-        "model's churn score for a row in this benchmark. These attributions explain "
-        "the model; they do not establish causes of customer behavior. "
+        "selected base classifier's score for a row in this benchmark, before sigmoid "
+        "probability calibration. These attributions explain the model; they do not "
+        "establish causes of customer behavior. "
         "Red pushes the score toward churn; blue pushes it away.")
     pdf.ln(3)
 
@@ -296,6 +319,24 @@ def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
     cm_path = os.path.join(FIG_DIR, "09_confusion_matrix.png")
     if os.path.exists(cm_path):
         pdf.add_figure(cm_path, "Figure 8: Confusion Matrix (held-out test set)", w=100)
+    pdf.add_page()
+    pdf.set_y(16)
+    pdf.section_title("Probability Calibration")
+    pdf.set_font("Arial", "", 10)
+    pdf.multi_cell(
+        0, 7,
+        "The selected model uses sigmoid calibration fitted on training folds. "
+        "This plot compares predicted churn probabilities with observed churn "
+        "fractions on the untouched held-out test split. The Brier score summarizes "
+        "probability error; prospective calibration may differ on future customer data.",
+    )
+    calibration_path = os.path.join(FIG_DIR, "10_calibration_curve.png")
+    if os.path.exists(calibration_path):
+        pdf.add_figure(
+            calibration_path,
+            f"Figure 9: Held-out probability calibration (Brier {metrics['test_brier']:.3f})",
+            w=145,
+        )
 
     # =========================================================================
     # PAGE 6 -- KEY FINDINGS & RECOMMENDATIONS
@@ -309,14 +350,14 @@ def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
         "Higher monthly charges are associated with churn labels in this benchmark.",
         "Electronic check customers have the highest churn-label rate among payment methods.",
         "Customers without OnlineSecurity or TechSupport have higher churn-label rates in this snapshot.",
-        f"{(pred_df['RiskTier'] == 'CRITICAL').sum()} benchmark records score CRITICAL (>=75%); tiers are provisional and uncalibrated.",
+        f"{(pred_df['RiskTier'] == 'CRITICAL').sum()} benchmark records fall in the top score decile (relative training OOF band, not a fixed probability cutoff).",
     ])
 
     pdf.section_title("Candidate Retention Experiments")
     pdf.bullet_list([
         "Test a contract-migration offer for month-to-month customers and measure incremental retention against a control group.",
         "Evaluate onboarding check-ins for new customers with a controlled pilot.",
-        "Treat risk-tier outreach as a pilot idea only; calibrate and prospectively validate scores before prioritizing customers.",
+        "Treat risk-tier outreach as a pilot idea only; prospectively validate calibrated scores and measure intervention lift before prioritizing customers.",
         "Test an auto-pay incentive for electronic-check customers and include the credit cost in the evaluation.",
         "Test whether bundling OnlineSecurity and TechSupport changes retention and gross margin.",
         "Do not use this snapshot as an early-warning CRM feed; dated customer histories and forward validation are required first.",
@@ -327,14 +368,14 @@ def generate_report(metrics: dict, pred_df, sql_results: dict, raw_df) -> str:
     key = "01_churn_by_contract"
     if key in sql_results:
         cdf = sql_results[key]
-        headers = ["Contract", "Customers", "Churned", "Churn %", "Charges / mo"]
+        headers = ["Contract", "Customers", "Churned", "Churn %", "Churn charges / mo"]
         rows = [
             [
                 str(row["Contract"]),
                 f"{int(row['total_customers']):,}",
                 f"{int(row['churned']):,}",
                 f"{row['churn_rate_pct']:.1f}%",
-                f"${row['monthly_revenue_lost']:,.0f}",
+                f"${row['churned_customer_monthly_charge_run_rate']:,.0f}",
             ]
             for _, row in cdf.iterrows()
         ]

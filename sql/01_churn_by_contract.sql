@@ -1,5 +1,5 @@
--- Churn rate and revenue lost by contract type
--- Insight: Month-to-month customers should have dramatically higher churn
+-- Snapshot churn rates and charge measures by contract.
+-- Charges on churn-labeled records are associations, not measured future loss.
 
 SELECT
     Contract,
@@ -10,7 +10,7 @@ SELECT
     )                                                 AS churn_rate_pct,
     ROUND(SUM(
         CASE WHEN Churn = 'Yes' THEN CAST(MonthlyCharges AS REAL) ELSE 0 END
-    ), 2)                                             AS monthly_revenue_lost,
+    ), 2)                                             AS churned_customer_monthly_charge_run_rate,
     ROUND(AVG(CAST(MonthlyCharges AS REAL)), 2)       AS avg_monthly_charge
 FROM customers
 GROUP BY Contract

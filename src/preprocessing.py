@@ -55,7 +55,7 @@ def clean_and_engineer(df: pd.DataFrame) -> pd.DataFrame:
         0.0,
     )
 
-    # ── 5. Service count: how many add-ons the customer subscribes to
+    # ── 5. Service count: active base service and add-on fields (9 fields total)
     service_cols = [
         "PhoneService", "MultipleLines", "InternetService",
         "OnlineSecurity", "OnlineBackup", "DeviceProtection",

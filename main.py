@@ -55,8 +55,8 @@ def main():
             eda_df[col] = clean_df[col].values
     run_eda(eda_df, sql_results)
 
-    # -- Step 5: ML Model + SHAP -----------------------------------
-    print("\n[STEP 5/6] Training model & computing SHAP...")
+    # -- Step 5: Model comparison, calibration, evaluation + SHAP ---
+    print("\n[STEP 5/6] Comparing, calibrating, evaluating and explaining models...")
     pipe, metrics, pred_df, shap_values = run_model(X, y, raw_df)
 
     # -- Step 6: PDF Report ----------------------------------------
@@ -68,7 +68,7 @@ def main():
     print("  PIPELINE COMPLETE")
     print("="*55)
     print(f"  Predictions : data/processed/churn_predictions.csv")
-    print(f"  Charts      : reports/figures/  (9 files)")
+    print(f"  Charts      : reports/figures/  (10 files)")
     print(f"  PDF Report  : reports/churn_report.pdf")
     print(f"  Model       : reports/churn_model.pkl")
     print("  Dashboard   : python dashboard/app.py  -->  http://localhost:8050")

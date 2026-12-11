@@ -1,5 +1,4 @@
--- Churn rate by payment method
--- Insight: Electronic check users tend to churn much more
+-- Snapshot churn rates and charge measures by payment method.
 
 SELECT
     PaymentMethod,
@@ -12,7 +11,7 @@ SELECT
     ROUND(SUM(
         CASE WHEN Churn = 'Yes'
              THEN CAST(MonthlyCharges AS REAL) ELSE 0 END
-    ), 2)                                             AS monthly_revenue_lost
+    ), 2)                                             AS churned_customer_monthly_charge_run_rate
 FROM customers
 GROUP BY PaymentMethod
 ORDER BY churn_rate_pct DESC;

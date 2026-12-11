@@ -2,57 +2,76 @@
 
 ## Project scope
 
-This project analyzes the IBM Telco Customer Churn benchmark: 7,043 customer records with 21 original columns. Each row is one customer snapshot with a Yes/No churn label.
+This project analyzes the IBM Telco Customer Churn benchmark: 7,043 customer records with 21 original columns. Each row is a customer snapshot with a Yes/No churn label.
 
-The benchmark contains no signup dates, event dates, or monthly customer histories. The model is a static churn-label classifier; these results do not establish advance warning before cancellation.
+There are no signup dates, event dates, or monthly customer histories. The model classifies the snapshot label; it does not establish advance warning before cancellation.
 
-## Pipeline
+## Pipeline and model evaluation
 
 - Validate the input schema, customer IDs, target values, recognized categories, and numeric ranges.
-- Engineer tenure bands, charge ratio, and a service count.
-- Load the raw records into SQLite and run five SQL summaries.
-- Fit a Logistic Regression baseline with imputation, scaling, and one-hot encoding learned inside a scikit-learn ColumnTransformer.
-- Evaluate with 5-fold cross-validation and out-of-fold probabilities on the training partition, plus a separate held-out test partition.
-- Save evaluation predictions separately from the scoring export.
-- Generate SHAP explanations, charts, a PDF report, and a Plotly Dash dashboard.
+- Engineer tenure bands, charge_ratio, and a service_count across base-service and add-on fields.
+- Load raw records into SQLite and run five SQL summaries.
+- Compare Logistic Regression and Random Forest, each with and without class weighting, using stratified 5-fold cross-validation on the training partition. Resampling has not been evaluated in this version.
+- Select the candidate by mean training-fold PR-AUC.
+- Fit sigmoid probability calibration using training folds. Choose a decision threshold by weighted error cost on calibrated training out-of-fold predictions. The default FN and FP costs are equal normalized units, not measured business economics.
+- Use training out-of-fold probability percentiles (P50/P75/P90) for relative score bands. These are ranking groups, not fixed churn-probability cutoffs.
+- Keep the stratified held-out test partition untouched until final evaluation. Report accuracy, precision, recall, F1, ROC-AUC, PR-AUC, Brier score, calibration curve, and confusion matrix.
+- Export held-out false positives and false negatives with a small set of customer features for error review.
+- Compare training-fold PR-AUC and ROC-AUC with and without charge_ratio.
+- Generate SHAP explanations for the selected base classifier. SHAP describes the base model score before the final probability calibration and does not establish behavioral causes.
 
-## Latest evaluation run
+Candidate comparison, charge_ratio ablation, and evaluation metrics are written to reports/model_comparison.csv, reports/charge_ratio_ablation.csv, and reports/model_evaluation.json each time the pipeline runs.
 
-The stratified split placed 5,634 records in the training partition and 1,409 in the held-out test partition. Cross-validation and its out-of-fold predictions use only the training partition.
+## Latest pipeline run
 
-| Metric | 5-fold CV on training partition | Held-out test |
-|---|---:|---:|
-| Accuracy | 0.7503 ± 0.0117 | 0.7346 |
-| Precision | 0.5191 ± 0.0147 | 0.5000 |
-| Recall | 0.8020 ± 0.0289 | 0.8021 |
-| F1 | 0.6301 ± 0.0184 | 0.6160 |
-| ROC-AUC | 0.8502 ± 0.0120 | 0.8483 |
-| PR-AUC | 0.6719 ± 0.0197 | 0.6684 |
+The selected model was unweighted Logistic Regression because it had the highest mean training CV PR-AUC. Class weighting increased churn recall substantially but reduced precision; Random Forest scored lower on PR-AUC in this comparison.
 
-At the provisional 0.50 threshold, the held-out confusion matrix is [[735, 300], [74, 300]] in [TN, FP], [FN, TP] order.
+| Candidate | CV PR-AUC | CV ROC-AUC | CV churn recall |
+|---|---:|---:|---:|
+| Logistic Regression, no class weight | 0.6729 ± 0.0195 | 0.8503 ± 0.0121 | 0.5398 |
+| Logistic Regression, balanced | 0.6719 ± 0.0197 | 0.8502 ± 0.0120 | 0.8020 |
+| Random Forest, no class weight | 0.6511 ± 0.0207 | 0.8404 ± 0.0101 | 0.4970 |
+| Random Forest, balanced subsample | 0.6510 ± 0.0250 | 0.8414 ± 0.0095 | 0.6709 |
 
-After evaluation, the final model is refit on the full benchmark. Its churn_predictions.csv contains scores and explanations but no ActualChurn field; scores for these benchmark records are in-sample and are not the evaluation results. Use churn_oof_predictions.csv and churn_test_predictions.csv for evaluation.
+The selected candidate's CV comparison scores use the estimator's default 0.50 cutoff. The calibrated held-out test metrics use a 0.4923 cutoff selected from training OOF predictions with equal normalized FN and FP costs:
 
-The 0.50 classification threshold and 25%, 50%, and 75% risk tiers are provisional. Probabilities are not calibrated, and thresholds have not been optimized against intervention costs.
+| Held-out test metric | Result |
+|---|---:|
+| Accuracy | 0.8084 |
+| Precision | 0.6711 |
+| Recall | 0.5455 |
+| F1 | 0.6018 |
+| ROC-AUC | 0.8486 |
+| PR-AUC | 0.6695 |
+| Brier score | 0.1343 |
 
-## Business interpretation limits
+Held-out confusion matrix: [[935, 100], [170, 204]] in TN, FP, FN, TP order. The default equal error costs are illustrative, not measured business costs. Changing that cost ratio changes the threshold.
 
-- Tenure groups are not acquisition cohorts. The data does not support month-over-month cohort retention curves.
-- MonthlyCharges summed across churn-labeled records is a charge run-rate associated with those records, not a measured future revenue loss.
-- TotalCharges is historical spend, not future revenue at risk.
-- The What-If tab is an assumption-driven scenario calculator. It does not measure causal retention lift or prove campaign ROI.
-- Segment relationships are associations in this dataset, not proof that a contract, service, or payment method causes churn.
+The training-fold charge_ratio ablation produced CV PR-AUC 0.6729 with the feature and 0.6650 without it (delta +0.0079); CV ROC-AUC was 0.8503 vs 0.8478. This is a small predictive contribution in this split, not proof that charge_ratio is independent of tenure or causally meaningful.
+
+## Business analysis boundaries
+
+- Tenure bands are not acquisition cohorts. The SQL, EDA chart, and dashboard report current active share by tenure band for the available snapshot.
+- MonthlyCharges summed over churn-labeled records is the monthly charge run-rate associated with those records. TotalCharges is historical spend. Neither is a measured future revenue loss.
+- The What-If simulator targets active customers in high relative score bands. Offer acceptance, incremental retention lift, gross margin, horizon, and campaign cost are inputs. Net benefit and ROI are hypothetical scenario results, not measured campaign performance.
+- The Value & Forecast dashboard shows proxy CLV from monthly charges, user-supplied gross margin and remaining months, and a user-entered CAC. Its monthly revenue forecast uses a user-supplied attrition assumption; it does not infer a monthly churn rate from the snapshot label.
+- Service breadth is used only as an engagement proxy because the benchmark has no usage or activity history.
+- Segment relationships and SHAP attributions are associations or model explanations, not proof that a contract, service, or payment method causes churn.
 
 ## Outputs
 
 - Five SQLite query result tables
-- EDA and SHAP figures in reports/figures
-- churn_oof_predictions.csv and churn_test_predictions.csv for evaluation
-- churn_predictions.csv for scoring records
-- reports/churn_model.pkl with the fitted preprocessing and classifier pipeline
-- reports/churn_report.pdf
-- Four-tab dashboard in dashboard/app.py
+- EDA charts, a SHAP figure, held-out confusion matrix, and calibration curve under reports/figures
+- Training out-of-fold, held-out test, and held-out error CSV files under data/processed
+- Model comparison, charge_ratio ablation, and model evaluation summary under reports
+- Scoring output without ActualChurn
+- Fitted preprocessing/model/calibration object at reports/churn_model.pkl
+- PDF report and five-tab Plotly Dash dashboard
 
-## Next steps
+## Remaining data needed for operational use
 
-Calibrate probabilities, choose intervention thresholds using business costs, compare candidate models and imbalance strategies, validate offers on eligible active customers, and obtain dated customer histories before presenting the system as an early-warning model.
+- Dated customer snapshots with a defined future churn horizon for time-based validation
+- Actual missed-churn and false-alarm costs for decision thresholds
+- Experimentally measured offer acceptance and incremental retention lift
+- Gross margin, customer lifetime, and acquisition-cost data for financial estimates
+
