@@ -7,7 +7,6 @@ This project analyzes the IBM Telco Customer Churn dataset, builds and evaluates
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB)
 ![scikit--learn](https://img.shields.io/badge/scikit--learn-1.4-F7931E)
 ![Plotly Dash](https://img.shields.io/badge/Dashboard-Plotly%20Dash-3F4F75)
-![License](https://img.shields.io/badge/Project-Portfolio-lightgrey)
 
 > **What the model can tell you:** which customers in this snapshot share patterns with customers labeled as churned. The dataset has no dates or customer history, so it cannot show whether a customer is likely to leave in a future period.
 
