@@ -113,4 +113,4 @@ To run the whole stack in Docker Compose, copy .env.example to .env, set a long 
 
 Compose runs the data pipeline first, then starts the API and dashboard with persistent data and report volumes. By default, ports 8000 and 8050 bind to localhost. See DEPLOYMENT.md for server setup and the security requirements before exposing services through a reverse proxy.
 
-The Compose setup is ready for a Docker host. Publishing a public instance still requires choosing a hosting provider and configuring its persistent storage, domain, TLS, and access controls.
+The Docker Compose setup is intended for a Docker host. For Vercel container deployment, see [VERCEL_DEPLOY.md](VERCEL_DEPLOY.md). Monitoring history on Vercel uses temporary storage and is not durable.
