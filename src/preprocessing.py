@@ -83,6 +83,7 @@ def get_feature_matrix(df: pd.DataFrame):
 
 
 def save_processed(df: pd.DataFrame) -> None:
+    os.makedirs(os.path.dirname(PROCESSED_PATH), exist_ok=True)
     df.to_csv(PROCESSED_PATH, index=False)
     print(f"[preprocessing] Saved processed data → {PROCESSED_PATH}")
 

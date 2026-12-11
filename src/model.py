@@ -117,6 +117,7 @@ def compute_shap(pipe: Pipeline, X: pd.DataFrame) -> np.ndarray:
 
 def plot_shap_summary(shap_values: np.ndarray, X: pd.DataFrame) -> str:
     """Save SHAP beeswarm summary plot."""
+    os.makedirs(FIG_DIR, exist_ok=True)
     fig, ax = plt.subplots(figsize=(10, 8))
     shap.summary_plot(
         shap_values, X,
@@ -135,6 +136,7 @@ def plot_shap_summary(shap_values: np.ndarray, X: pd.DataFrame) -> str:
 
 def plot_confusion_matrix(pipe: Pipeline, X: pd.DataFrame, y: pd.Series) -> str:
     """Save confusion matrix plot."""
+    os.makedirs(FIG_DIR, exist_ok=True)
     y_pred = pipe.predict(X)
     cm = confusion_matrix(y, y_pred)
     fig, ax = plt.subplots(figsize=(5, 4))
@@ -173,6 +175,7 @@ def build_predictions(pipe: Pipeline, shap_values: np.ndarray,
     })
 
     pred_df = pred_df.sort_values("ChurnProbability", ascending=False).reset_index(drop=True)
+    os.makedirs(os.path.dirname(PRED_PATH), exist_ok=True)
     pred_df.to_csv(PRED_PATH, index=False)
     print(f"[model] Predictions saved → {PRED_PATH}")
     print(pred_df["RiskTier"].value_counts().to_string())
@@ -195,6 +198,7 @@ def run_model(X: pd.DataFrame, y: pd.Series, raw_df: pd.DataFrame):
 
     # Save model
     model_path = os.path.join(MODELS_DIR, "churn_model.pkl")
+    os.makedirs(MODELS_DIR, exist_ok=True)
     joblib.dump(pipe, model_path)
     print(f"[model] Model saved → {model_path}")
 

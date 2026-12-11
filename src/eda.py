@@ -33,6 +33,7 @@ plt.rcParams.update({
 
 
 def _save(fig, name: str) -> str:
+    os.makedirs(FIG_DIR, exist_ok=True)
     path = os.path.join(FIG_DIR, name)
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)

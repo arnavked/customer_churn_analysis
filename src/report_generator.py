@@ -331,6 +331,7 @@ def generate_report(metrics: dict, pred_df, sql_results: dict) -> str:
     # =========================================================================
     # OUTPUT
     # =========================================================================
+    os.makedirs(os.path.dirname(REPORT_PATH), exist_ok=True)
     pdf.output(REPORT_PATH)
     print(f"[report_generator] PDF saved --> {REPORT_PATH}")
     return REPORT_PATH
