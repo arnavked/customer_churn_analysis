@@ -1,14 +1,24 @@
+<div align="center">
+
 # Customer Churn Analysis
 
-**Understand churn patterns, evaluate customer risk, and explore retention scenarios.**
+**Understand churn patterns. Evaluate risk. Explore retention scenarios.**
 
-This project analyzes the IBM Telco Customer Churn dataset, builds and evaluates churn classifiers, and presents the results in an interactive dashboard.
+[![Open Dashboard](https://img.shields.io/badge/Open_Dashboard-Live_on_Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://customerchurnanalysis-ten.vercel.app/)
 
-![Python](https://img.shields.io/badge/Python-3.12-3776AB)
-![scikit--learn](https://img.shields.io/badge/scikit--learn-1.4-F7931E)
-![Plotly Dash](https://img.shields.io/badge/Dashboard-Plotly%20Dash-3F4F75)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![CI](https://github.com/arnavked/customer_churn_analysis/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/arnavked/customer_churn_analysis/actions/workflows/ci.yml)
+[![Vercel Container](https://img.shields.io/badge/Vercel-Container-000000?logo=vercel&logoColor=white)](VERCEL_DEPLOY.md)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-1.4-F7931E)](https://scikit-learn.org/)
+[![Plotly Dash](https://img.shields.io/badge/Dashboard-Plotly%20Dash-3F4F75)](https://dash.plotly.com/)
 
-> **What the model can tell you:** which customers in this snapshot share patterns with customers labeled as churned. The dataset has no dates or customer history, so it cannot show whether a customer is likely to leave in a future period.
+</div>
+
+---
+
+A reproducible analysis of the IBM Telco Customer Churn snapshot, with SQL summaries, a model pipeline, an interactive dashboard, and an optional scoring API.
+
+> **Scope:** The data contains one customer snapshot, not dated customer history. The model classifies the recorded churn label; it has not been validated to forecast future churn.
 
 ## Why this project?
 
@@ -54,7 +64,7 @@ The held-out test split is reserved for final evaluation. Cross-validation, cand
 
 ## Dashboard
 
-The dashboard runs locally at `http://localhost:8050` after the pipeline has generated its data and model files.
+The hosted dashboard is available at [customerchurnanalysis-ten.vercel.app](https://customerchurnanalysis-ten.vercel.app/). To run a separate copy on your machine, follow the [Run locally](#run-locally) steps below.
 
 | Tab | What you can explore |
 | --- | --- |
@@ -66,7 +76,7 @@ The dashboard runs locally at `http://localhost:8050` after the pipeline has gen
 
 Tenure groups are summaries of customers in the available snapshot. They are not acquisition cohorts or retention-over-time curves.
 
-## Quick start
+## Run locally
 
 ### Requirements
 
@@ -101,7 +111,7 @@ python main.py
 python dashboard/app.py
 ```
 
-Open [http://localhost:8050](http://localhost:8050) in your browser.
+To view the local copy, follow the address printed by Dash in the terminal. The hosted dashboard is also available at [customerchurnanalysis-ten.vercel.app](https://customerchurnanalysis-ten.vercel.app/).
 
 The first pipeline run downloads the benchmark dataset and generates the files used by the dashboard. No dataset API key is needed.
 
