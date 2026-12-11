@@ -12,6 +12,9 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import plotly.express as px
+import plotly.io as pio
+
+pio.templates.default = "plotly_dark"
 from dash import Dash, dcc, html, Input, Output, dash_table
 import dash_bootstrap_components as dbc
 from src.preprocessing import clean_and_engineer
@@ -55,19 +58,19 @@ else:
 
 # ── Colours ───────────────────────────────────────────────────────────────────
 TIER_COLORS = {
-    "CRITICAL": "#C0392B",
-    "HIGH":     "#E67E22",
-    "MEDIUM":   "#F1C40F",
-    "LOW":      "#27AE60",
-    "UNKNOWN":  "#95A5A6",
+    "CRITICAL": "#F07178",
+    "HIGH":     "#E4A66B",
+    "MEDIUM":   "#D9C17B",
+    "LOW":      "#73C6A6",
+    "UNKNOWN":  "#8C94A6",
 }
-BRAND = "#1E376A"
+BRAND = "#A897FF"
 
 # ── App init ──────────────────────────────────────────────────────────────────
 app = Dash(
     __name__,
-    external_stylesheets=[dbc.themes.FLATLY],
-    title="Churn Analytics Dashboard",
+    external_stylesheets=[dbc.themes.DARKLY],
+    title="Customer Churn | Retention Analytics",
 )
 
 # WSGI callable used by Gunicorn and the Vercel adapter.
@@ -76,18 +79,12 @@ server = app.server
 # ══════════════════════════════════════════════════════════════════════════════
 # HELPER: KPI Card
 # ══════════════════════════════════════════════════════════════════════════════
-def kpi_card(title, value, subtitle="", color=BRAND, icon="📊"):
-    return dbc.Card(
-        dbc.CardBody([
-            html.Div(icon, style={"fontSize": "28px", "marginBottom": "4px"}),
-            html.H3(value, style={"fontWeight": "700", "color": color, "margin": "0"}),
-            html.P(title, style={"fontWeight": "600", "margin": "2px 0",
-                                  "color": "#555", "fontSize": "13px"}),
-            html.Small(subtitle, style={"color": "#888"}),
-        ]),
-        className="shadow-sm text-center",
-        style={"borderTop": f"4px solid {color}", "borderRadius": "8px"},
-    )
+def kpi_card(title, value, subtitle="", tone="violet"):
+    return html.Div([
+        html.Div(title, className="metric-label"),
+        html.Div(value, className="metric-value"),
+        html.Div(subtitle, className="metric-meta"),
+    ], className=f"metric-card metric-card--{tone}")
 
 
 def choose_oof_threshold(false_negative_cost, false_positive_cost):
@@ -124,25 +121,28 @@ avg_tenure  = raw_df["tenure"].mean()
 
 navbar = dbc.Navbar(
     dbc.Container([
-        html.Span("📉", style={"fontSize": "24px", "marginRight": "10px"}),
-        dbc.NavbarBrand("Customer Churn Analytics", style={"fontWeight": "700", "fontSize": "20px"}),
-        dbc.Nav([
-            dbc.NavItem(dbc.NavLink("Overview", href="#overview")),
-            dbc.NavItem(dbc.NavLink("Segments", href="#segments")),
-            dbc.NavItem(dbc.NavLink("Risk Customers", href="#risk")),
-            dbc.NavItem(dbc.NavLink("What-If Simulator", href="#whatif")),
-        ], className="ms-auto", navbar=True),
+        html.Div([
+            html.Div(className="brand-symbol"),
+            html.Div([
+                dbc.NavbarBrand("Customer Churn", className="brand-name"),
+                html.Div("RETENTION ANALYTICS", className="brand-kicker"),
+            ], className="brand-copy"),
+        ], className="brand-lockup"),
+        html.Div([
+            html.Span(className="status-dot"),
+            html.Span("TELCO CUSTOMER SNAPSHOT"),
+        ], className="topbar-status"),
     ], fluid=True),
-    color=BRAND, dark=True, sticky="top",
-    style={"boxShadow": "0 2px 8px rgba(0,0,0,0.25)"},
+    className="app-navbar",
+    sticky="top",
 )
 
 kpi_row = dbc.Row([
-    dbc.Col(kpi_card("Total Customers",  f"{total:,}",         "Full dataset",                  BRAND,    "👥"), md=3),
-    dbc.Col(kpi_card("Churn Rate",       f"{churn_rate:.1f}%", f"{churned:,} customers left",   "#E67E22","📤"), md=3),
-    dbc.Col(kpi_card("Churned Customer Charge Run-Rate", f"${churned_charge_run_rate:,.0f}", "Snapshot monthly charges; not future loss", "#C0392B","💸"), md=3),
-    dbc.Col(kpi_card("Top-Decile Score Band", f"{critical_n:,}", "Relative training-score band", "#C0392B","🚨"), md=3),
-], className="mb-4 g-3")
+    dbc.Col(kpi_card("Total Customers", f"{total:,}", "Full dataset", "violet"), md=3),
+    dbc.Col(kpi_card("Churn Rate", f"{churn_rate:.1f}%", f"{churned:,} customers left", "blue"), md=3),
+    dbc.Col(kpi_card("Churned Customer Charge Run-Rate", f"${churned_charge_run_rate:,.0f}", "Snapshot monthly charges; not future loss", "rose"), md=3),
+    dbc.Col(kpi_card("Top-Decile Score Band", f"{critical_n:,}", "Relative training-score band", "amber"), md=3),
+], className="metrics-row g-3")
 
 overview_tab = html.Div([
     dbc.Row([
@@ -232,13 +232,13 @@ risk_tab = html.Div([
                 sort_action="native",
                 filter_action="native",
                 style_table={"overflowX": "auto"},
-                style_cell={"textAlign": "left", "padding": "8px", "fontSize": "12px"},
-                style_header={"backgroundColor": BRAND, "color": "white", "fontWeight": "bold"},
+                style_cell={"textAlign": "left", "padding": "10px 12px", "fontSize": "12px", "backgroundColor": "#12151D", "color": "#E7EAF2", "border": "1px solid #282D3A"},
+                style_header={"backgroundColor": "#202432", "color": "#D8D0FF", "fontWeight": "600", "border": "1px solid #303544"},
                 style_data_conditional=[
                     {"if": {"filter_query": '{RiskTier} = "CRITICAL"'},
-                     "backgroundColor": "#fdecea", "color": "#C0392B"},
+                     "backgroundColor": "#301D24", "color": "#F0999E"},
                     {"if": {"filter_query": '{RiskTier} = "HIGH"'},
-                     "backgroundColor": "#fef3e2", "color": "#E67E22"},
+                     "backgroundColor": "#33291F", "color": "#F1BB7D"},
                 ],
             ),
         ], md=12),
@@ -348,8 +348,8 @@ value_tab = html.Div([
         page_size=8,
         sort_action="native",
         style_table={"overflowX": "auto"},
-        style_cell={"textAlign": "left", "padding": "8px", "fontSize": "12px"},
-        style_header={"backgroundColor": BRAND, "color": "white", "fontWeight": "bold"},
+        style_cell={"textAlign": "left", "padding": "10px 12px", "fontSize": "12px", "backgroundColor": "#12151D", "color": "#E7EAF2", "border": "1px solid #282D3A"},
+        style_header={"backgroundColor": "#202432", "color": "#D8D0FF", "fontWeight": "600", "border": "1px solid #303544"},
     ),
     html.Br(),
     html.H6("charge_ratio feature ablation (training cross-validation)"),
@@ -361,8 +361,8 @@ value_tab = html.Div([
         data=charge_ratio_df.to_dict("records"),
         page_size=4,
         style_table={"overflowX": "auto"},
-        style_cell={"textAlign": "left", "padding": "8px", "fontSize": "12px"},
-        style_header={"backgroundColor": BRAND, "color": "white", "fontWeight": "bold"},
+        style_cell={"textAlign": "left", "padding": "10px 12px", "fontSize": "12px", "backgroundColor": "#12151D", "color": "#E7EAF2", "border": "1px solid #282D3A"},
+        style_header={"backgroundColor": "#202432", "color": "#D8D0FF", "fontWeight": "600", "border": "1px solid #303544"},
     ),
     html.Br(),
     html.H5("Active customer value, risk, and service-breadth segments"),
@@ -374,30 +374,39 @@ value_tab = html.Div([
         page_size=15,
         sort_action="native",
         style_table={"overflowX": "auto"},
-        style_cell={"textAlign": "left", "padding": "8px", "fontSize": "12px"},
-        style_header={"backgroundColor": BRAND, "color": "white", "fontWeight": "bold"},
+        style_cell={"textAlign": "left", "padding": "10px 12px", "fontSize": "12px", "backgroundColor": "#12151D", "color": "#E7EAF2", "border": "1px solid #282D3A"},
+        style_header={"backgroundColor": "#202432", "color": "#D8D0FF", "fontWeight": "600", "border": "1px solid #303544"},
     ),
 ])
 
 app.layout = html.Div([
     navbar,
     dbc.Container([
-        html.Br(),
+        html.Header([
+            html.Div([
+                html.Span("RETENTION INTELLIGENCE", className="intro-eyebrow"),
+                html.Span("TELCO CUSTOMER DATA", className="intro-context"),
+            ], className="intro-meta"),
+            html.H1(["Customer churn, ", html.Em("made actionable.")], className="page-title"),
+            html.P(
+                "Explore who leaves, where risk concentrates, and how retention scenarios could change the picture.",
+                className="page-description",
+            ),
+        ], className="page-intro"),
         kpi_row,
         dbc.Tabs([
-            dbc.Tab(overview_tab,  label="📊 Overview",          tab_id="tab-overview"),
-            dbc.Tab(segment_tab,   label="🔬 Segment Analysis",   tab_id="tab-segment"),
-            dbc.Tab(risk_tab,      label="🚨 Risk Customers",     tab_id="tab-risk"),
-            dbc.Tab(whatif_tab,    label="🎛️ What-If Simulator", tab_id="tab-whatif"),
-            dbc.Tab(value_tab,     label="💰 Value & Forecast",   tab_id="tab-value"),
-        ], id="tabs", active_tab="tab-overview"),
-        html.Br(),
+            dbc.Tab(overview_tab,  label="Overview",          tab_id="tab-overview"),
+            dbc.Tab(segment_tab,   label="Segment Analysis",   tab_id="tab-segment"),
+            dbc.Tab(risk_tab,      label="Risk Customers",     tab_id="tab-risk"),
+            dbc.Tab(whatif_tab,    label="What-If Simulator", tab_id="tab-whatif"),
+            dbc.Tab(value_tab,     label="Value & Forecast",   tab_id="tab-value"),
+        ], id="tabs", active_tab="tab-overview", className="dashboard-tabs"),
         html.Footer(
-            "Customer Churn Analysis | Python · SQL · SHAP · Plotly Dash",
-            style={"textAlign": "center", "color": "#888", "fontSize": "12px", "padding": "20px"},
+            "Customer Churn Analysis · Python · SQL · SHAP · Plotly Dash",
+            className="page-footer",
         ),
-    ], fluid=True),
-])
+    ], fluid=True, className="page-shell"),
+], className="app-shell")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -420,7 +429,7 @@ def update_donut(_):
         annotations=[dict(text=f"{churned:,}<br>Churned", x=0.5, y=0.5,
                           font_size=14, showarrow=False)],
         showlegend=False, margin=dict(t=50, b=20, l=20, r=20),
-        paper_bgcolor="white",
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
     )
     return fig
 
@@ -438,7 +447,7 @@ def update_contract_bar(_):
                  title="Churn Rate by Contract Type",
                  labels={"Churn_Rate": "Churn Rate (%)"})
     fig.update_traces(textposition="outside")
-    fig.update_layout(coloraxis_showscale=False, paper_bgcolor="white",
+    fig.update_layout(coloraxis_showscale=False, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                       margin=dict(t=50, b=20))
     return fig
 
@@ -458,7 +467,7 @@ def update_tenure_bar(_):
                  title="Churn Rate by Tenure Group",
                  labels={"Churn Rate": "Churn Rate (%)"})
     fig.update_traces(textposition="outside")
-    fig.update_layout(coloraxis_showscale=False, paper_bgcolor="white",
+    fig.update_layout(coloraxis_showscale=False, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                       margin=dict(t=50, b=20))
     return fig
 
@@ -477,7 +486,7 @@ def update_payment_bar(_):
                  title="Churn Rate by Payment Method",
                  labels={"Churn Rate": "Churn Rate (%)"})
     fig.update_traces(marker_color=colors, textposition="outside")
-    fig.update_layout(paper_bgcolor="white", margin=dict(t=50, b=20))
+    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(t=50, b=20))
     return fig
 
 
@@ -493,7 +502,7 @@ def update_scatter(_):
         labels={"tenure": "Tenure (months)", "MonthlyCharges": "Monthly Charges ($)"},
         hover_data=["Contract", "PaymentMethod"],
     )
-    fig.update_layout(paper_bgcolor="white", margin=dict(t=50, b=20))
+    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(t=50, b=20))
     return fig
 
 
@@ -514,7 +523,7 @@ def update_tenure_active_share(_):
         title="Currently Active Share by Tenure Band (Snapshot)",
         labels={"x": "Tenure Band", "color": "Currently Active %"},
     )
-    fig.update_layout(yaxis_showticklabels=False, paper_bgcolor="white",
+    fig.update_layout(yaxis_showticklabels=False, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                       margin=dict(t=50, b=40))
     fig.add_annotation(
         text="Single snapshot; not month-over-month cohort retention",
@@ -551,7 +560,7 @@ def update_segment_heatmap(internet, senior):
         title="Churn Rate Heatmap: Contract × Payment Method",
         labels={"color": "Churn %"},
     )
-    fig.update_layout(paper_bgcolor="white", margin=dict(t=60, b=40))
+    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(t=60, b=40))
     return fig
 
 
@@ -580,7 +589,7 @@ def update_service_bar(internet, senior):
                  barmode="group", title="Churn Rate by Base and Add-on Service Fields",
                  labels={"Churn Rate": "Churn Rate (%)"},
                  color_discrete_sequence=px.colors.qualitative.Set2)
-    fig.update_layout(paper_bgcolor="white", margin=dict(t=60, b=40))
+    fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(t=60, b=40))
     return fig
 
 
@@ -628,7 +637,7 @@ def update_risk(tiers, false_negative_cost, false_positive_cost):
         color_discrete_map=TIER_COLORS,
         title="Customer Risk Tier Distribution",
     )
-    fig_dist.update_layout(paper_bgcolor="white", margin=dict(t=50, b=20))
+    fig_dist.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(t=50, b=20))
 
     # Scatter: churn probability vs monthly charge
     fig_scatter = px.scatter(
@@ -643,7 +652,7 @@ def update_risk(tiers, false_negative_cost, false_positive_cost):
     )
     fig_scatter.add_hline(y=threshold, line_dash="dash", line_color="grey",
                           annotation_text=f"Cost-based threshold ({threshold:.2f})")
-    fig_scatter.update_layout(paper_bgcolor="white", margin=dict(t=60, b=20))
+    fig_scatter.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(t=60, b=20))
 
     # Table data
     table_cols = ["CustomerID", "ChurnProbability", "RiskTier",
@@ -699,10 +708,10 @@ def update_whatif(discount_pct, segment, acceptance_pct, lift_pct,
     roi = net_benefit / total_campaign_cost if total_campaign_cost > 0 else None
 
     def mini_card(title, value, color=BRAND):
-        return dbc.Card(dbc.CardBody([
-            html.H4(value, style={"color": color, "fontWeight": "700", "margin": 0}),
-            html.Small(title, style={"color": "#666"}),
-        ]), className="text-center shadow-sm", style={"borderTop": f"4px solid {color}"})
+        return html.Div([
+            html.Div(title, className="mini-metric-label"),
+            html.Div(value, className="mini-metric-value"),
+        ], className="mini-metric-card")
 
     card_size = mini_card("Active high-risk customers contacted", f"{eligible_count:,}")
     card_saved = mini_card(
@@ -742,7 +751,7 @@ def update_whatif(discount_pct, segment, acceptance_pct, lift_pct,
     fig.update_layout(
         title=f"Illustrative {int(horizon or 1)}-month scenario: {segment}",
         yaxis_title="Scenario gross-profit impact ($)",
-        paper_bgcolor="white",
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         margin=dict(t=60, b=40),
         waterfallgap=0.4,
     )
@@ -765,10 +774,10 @@ def update_value_forecast(margin_pct, remaining_months, cac, monthly_churn_pct):
     active = merged[merged["Churn"].eq("No")].copy()
 
     def mini_card(title, value, color=BRAND):
-        return dbc.Card(dbc.CardBody([
-            html.H4(value, style={"color": color, "fontWeight": "700", "margin": 0}),
-            html.Small(title, style={"color": "#666"}),
-        ]), className="text-center shadow-sm", style={"borderTop": f"4px solid {color}"})
+        return html.Div([
+            html.Div(title, className="mini-metric-label"),
+            html.Div(value, className="mini-metric-value"),
+        ], className="mini-metric-card")
 
     if active.empty:
         empty = go.Figure()
@@ -837,7 +846,7 @@ def update_value_forecast(margin_pct, remaining_months, cac, monthly_churn_pct):
         title="Active monthly charges under assumed monthly attrition",
         xaxis_title="Months from snapshot",
         yaxis_title="Projected monthly charges ($)",
-        paper_bgcolor="white",
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         legend_title="Scenario",
     )
     forecast.add_annotation(
@@ -859,8 +868,8 @@ def update_value_forecast(margin_pct, remaining_months, cac, monthly_churn_pct):
 # RUN
 # ══════════════════════════════════════════════════════════════════════════════
 if __name__ == "__main__":
-    print("\n  🚀 Customer Churn Dashboard")
-    print("  ▶ Open http://localhost:8050 in your browser\n")
+    print("\n  Customer Churn Dashboard")
+    print("  Open http://localhost:8050 in your browser\n")
     debug = os.getenv("DASH_DEBUG", "false").strip().lower() in {"1", "true", "yes", "on"}
     host = os.getenv("DASH_HOST", "127.0.0.1")
     port = int(os.getenv("DASH_PORT", "8050"))
