@@ -29,12 +29,18 @@ REQUIRED_COLUMNS = [
 
 def download_dataset() -> None:
     """Download the Telco churn CSV if not already present."""
+    os.makedirs(os.path.dirname(RAW_PATH), exist_ok=True)
     if os.path.exists(RAW_PATH):
         print(f"[data_loader] Dataset already exists at {RAW_PATH}")
         return
     print("[data_loader] Downloading Telco Customer Churn dataset...")
-    response = requests.get(RAW_DATA_URL, timeout=30)
-    response.raise_for_status()
+    try:
+        response = requests.get(RAW_DATA_URL, timeout=30)
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        raise RuntimeError(
+            f"[data_loader] Failed to download dataset from {RAW_DATA_URL}: {exc}"
+        ) from exc
     with open(RAW_PATH, "wb") as f:
         f.write(response.content)
     print(f"[data_loader] Saved to {RAW_PATH}")
@@ -52,7 +58,8 @@ def load_raw() -> pd.DataFrame:
 
 
 def load_to_sqlite(df: pd.DataFrame) -> sqlite3.Connection:
-    """Load cleaned dataframe into in-memory SQLite (returns connection)."""
+    """Load the dataframe into the SQLite database and return its connection."""
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     df.to_sql("customers", conn, if_exists="replace", index=False)
     print(f"[data_loader] Loaded {len(df):,} rows into SQLite → {DB_PATH}")
