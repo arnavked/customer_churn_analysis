@@ -136,20 +136,4 @@ python dashboard/app.py
 
 ---
 
-## 🧾 Resume Bullets (Use These)
-
-- Analyzed 7,043 customer records to identify churn drivers using SQL segmentation and Python EDA, finding month-to-month contracts show **~3× higher churn rate** than annual plans
-- Built a Logistic Regression churn model with **SHAP explainability**, assigning each customer a risk tier (CRITICAL/HIGH/MEDIUM/LOW) with individual churn probability scores
-- Engineered novel features (`charge_ratio`, `service_count`, `tenure_group`) and built a full sklearn Pipeline with 5-fold cross-validation
-- Developed a 4-tab **Plotly Dash dashboard** including a What-If simulator projecting monthly revenue impact of retention interventions
-- Auto-generated a professional **PDF business report** from Python code (fpdf2), covering KPIs, EDA charts, SHAP findings, and recommendations
-
----
-
-## 🎤 Interview Answer
-
-> "I built a customer churn analysis system on the IBM Telco dataset. Instead of just a standard logistic regression, I added SHAP explainability so the model tells you *why* each of the 7,043 customers is at risk — for example, tenure under 6 months combined with high monthly charges were consistently the top churn drivers. I segmented customers into four risk tiers from CRITICAL to LOW, wrote cohort retention SQL analysis, and built a Plotly Dash dashboard with a What-If simulator that calculates how much revenue a discount campaign would save vs. cost. The full pipeline runs with a single `python main.py` command and auto-generates a PDF business report."
-
----
-
 *Built with: Python 3.11 · pandas · scikit-learn · SHAP · Plotly Dash · SQLite · fpdf2*
