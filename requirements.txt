@@ -12,6 +12,7 @@ sqlalchemy==2.0.30
 requests==2.31.0
 openpyxl==3.1.2
 joblib==1.4.2
+a2wsgi==1.10.10
 fastapi==0.166.0
 uvicorn[standard]==0.56.0
 gunicorn==27.0.1; sys_platform == "linux"

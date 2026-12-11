@@ -70,6 +70,9 @@ app = Dash(
     title="Churn Analytics Dashboard",
 )
 
+# WSGI callable used by Gunicorn and the Vercel adapter.
+server = app.server
+
 # ══════════════════════════════════════════════════════════════════════════════
 # HELPER: KPI Card
 # ══════════════════════════════════════════════════════════════════════════════

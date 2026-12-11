@@ -4,6 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app \
     MPLBACKEND=Agg \
+    MPLCONFIGDIR=/tmp/matplotlib \
     PORT=80 \
     CHURN_MODEL_PATH=/app/reports/churn_model.pkl \
     CHURN_METRICS_PATH=/app/reports/model_evaluation.json \
@@ -16,8 +17,8 @@ RUN apt-get update \
     && apt-get install --no-install-recommends -y libgomp1 libcap2-bin \
     && setcap 'cap_net_bind_service=+ep' /usr/local/bin/python3.12 \
     && rm -rf /var/lib/apt/lists/* \
-    && groupadd --system --gid 10001 churnapp \
-    && useradd --system --uid 10001 --gid churnapp --create-home churnapp
+    && groupadd --gid 10001 churnapp \
+    && useradd --uid 10001 --gid churnapp --create-home churnapp
 
 COPY requirements.txt ./
 RUN python -m pip install --no-cache-dir -r requirements.txt

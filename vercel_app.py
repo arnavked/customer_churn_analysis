@@ -3,7 +3,7 @@
 import hmac
 import os
 
-from starlette.middleware.wsgi import WSGIMiddleware
+from a2wsgi import WSGIMiddleware
 from starlette.responses import JSONResponse
 
 from churn_api.main import app
