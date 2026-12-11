@@ -1,116 +1,186 @@
-# Customer Churn Analysis & Retention Strategy
+# Customer Churn Analysis
 
-> **Python · SQL · scikit-learn · SHAP · FastAPI · Plotly Dash · Docker**
+**Understand churn patterns, evaluate customer risk, and explore retention scenarios.**
 
-A reproducible portfolio project for analyzing churn labels in the IBM Telco customer snapshot. It includes data checks, feature engineering, SQL summaries, Logistic Regression and Random Forest comparisons, calibrated held-out evaluation, SHAP explanations, scenario analysis, a dashboard, and a PDF report.
+This project analyzes the IBM Telco Customer Churn dataset, builds and evaluates churn classifiers, and presents the results in an interactive dashboard.
 
-This benchmark has one customer snapshot and a churn label. It does **not** contain event dates or a future prediction horizon, so the model is not validated as an early-warning system.
+![Python](https://img.shields.io/badge/Python-3.12-3776AB)
+![scikit--learn](https://img.shields.io/badge/scikit--learn-1.4-F7931E)
+![Plotly Dash](https://img.shields.io/badge/Dashboard-Plotly%20Dash-3F4F75)
+![License](https://img.shields.io/badge/Project-Portfolio-lightgrey)
 
-## What the pipeline produces
+> **What the model can tell you:** which customers in this snapshot share patterns with customers labeled as churned. The dataset has no dates or customer history, so it cannot show whether a customer is likely to leave in a future period.
 
-- SQL churn and charge summaries by contract, tenure band, internet service, and payment method. Churned-customer monthly charges are labelled as an associated run-rate, not future revenue lost.
-- EDA charts and current active-share summaries by tenure band; these are not acquisition cohorts
-- Candidate model and class-weight comparisons using 5-fold CV on the training partition
-- Calibrated out-of-fold probabilities, cost-based threshold scenarios, a calibration curve, and Brier score
-- A held-out error file for reviewing false positives and false negatives
-- Metrics and a confusion matrix on a held-out test partition
-- A model pipeline that contains imputation, scaling, and one-hot encoding
-- churn_predictions.csv for scoring records, without the actual churn label
-- Separate churn_oof_predictions.csv and churn_test_predictions.csv evaluation files, which include labels
-- A SHAP summary, PDF report, and five-tab Plotly Dash dashboard
+## Why this project?
+
+Churn analysis can help a team understand how customer characteristics relate to cancellation. This project combines data checks, SQL summaries, machine learning, model explanations, and scenario planning in one reproducible workflow.
+
+The analysis is designed to keep its claims clear:
+
+- Test metrics estimate performance on a held-out part of this dataset.
+- Risk tiers are relative score bands derived from training predictions.
+- Scenario outputs depend on the assumptions entered by the user.
+- Associations and SHAP values describe patterns in the data or model; they do not prove why a customer left.
+
+## What it does
+
+- Checks the source data and prepares model features.
+- Summarizes churn patterns with SQL and exploratory charts.
+- Compares Logistic Regression and Random Forest candidates, with and without class weighting.
+- Selects a candidate using cross-validation on the training data, calibrates its probabilities, and evaluates it on a held-out test split.
+- Creates a PDF report, saved model, predictions, and analysis figures.
+- Provides a five-tab dashboard and an optional FastAPI scoring and monitoring service.
+
+## How the pipeline works
+
+Run `python main.py` to load the public dataset, run the analysis, train and evaluate models, and write the project outputs.
+
+```mermaid
+flowchart TD
+    A[IBM Telco churn snapshot] --> B[Validate records and engineer features]
+    B --> C[SQL summaries and exploratory charts]
+    B --> D[Split into training and held-out test data]
+    D --> E[Compare candidates with training-only cross-validation]
+    E --> F[Calibrate scores and choose a threshold from training predictions]
+    D --> G[Evaluate the selected model on held-out test data]
+    F --> H[Save model and customer scores]
+    G --> I[Save evaluation metrics and error review]
+    C --> J[Dashboard and PDF report]
+    H --> J
+    I --> J
+    H --> K[Optional FastAPI scoring service]
+```
+
+The held-out test split is reserved for final evaluation. Cross-validation, candidate selection, calibration, and threshold tuning use the training partition.
+
+## Dashboard
+
+The dashboard runs locally at `http://localhost:8050` after the pipeline has generated its data and model files.
+
+| Tab | What you can explore |
+| --- | --- |
+| **Overview** | Churn distribution and comparisons across customer groups. |
+| **Segment Analysis** | Current snapshot patterns by service and customer segment. |
+| **Risk Customers** | Relative score bands, a training-based decision threshold, and a customer table. |
+| **What-If Simulator** | An illustrative retention offer scenario using assumptions such as acceptance and retention lift. |
+| **Value & Forecast** | Proxy customer value and revenue scenarios based on user-entered assumptions. |
+
+Tenure groups are summaries of customers in the available snapshot. They are not acquisition cohorts or retention-over-time curves.
 
 ## Quick start
 
-    pip install -r requirements.txt
-    python main.py
-    python dashboard/app.py
+### Requirements
 
-Open the dashboard at http://localhost:8050.
+- Python 3.12 is used by the deployment container.
+- Git and an internet connection for the first pipeline run; the pipeline downloads the public dataset if it is not already available.
 
-For the automated checks:
+### Run the pipeline and dashboard
 
-    pip install -r requirements-dev.txt
-    python -m pytest
+Clone the repository and install its dependencies:
 
-The pipeline creates the required data and report directories. It downloads the benchmark CSV if it is not already present.
+```bash
+git clone https://github.com/arnavked/customer_churn_analysis.git
+cd customer_churn_analysis
+python -m venv .venv
+```
 
-## Dataset and feature engineering
+Activate the environment:
 
-The project uses the IBM Telco Customer Churn benchmark (7,043 customer records and 21 original columns). The model target is the snapshot's Churn label (Yes or No).
+```bash
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
 
-| Feature | Description |
-|---|---|
-| tenure_group | Tenure bands used for summaries and as a categorical model feature |
-| charge_ratio | MonthlyCharges / TotalCharges; a proxy related to tenure and current spend |
-| service_count | Count of active base-service and add-on fields: PhoneService, MultipleLines, InternetService, and six add-on fields. It is not an add-on-only count. |
-| TotalCharges | Blank values are imputed as MonthlyCharges × tenure |
+# macOS or Linux
+source .venv/bin/activate
+```
 
-Raw records are checked for the required schema, unique customer IDs, valid churn labels, recognized categories, and valid numeric ranges. Blank TotalCharges values are allowed and imputed.
+Install the packages, run the pipeline, then start the dashboard:
 
-## Model and evaluation
+```bash
+python -m pip install -r requirements.txt
+python main.py
+python dashboard/app.py
+```
 
-| Detail | Implementation |
-|---|---|
-| Candidates | Logistic Regression and Random Forest, each compared with and without class weighting |
-| Numeric features | Median imputation and standard scaling |
-| Categorical features | Most-frequent imputation and one-hot encoding with unknown categories ignored |
-| Validation | Stratified 80/20 train/test split; 5-fold CV and OOF predictions on the training partition |
-| Candidate selection | Highest mean PR-AUC in 5-fold CV on the training partition |
-| Calibration | Sigmoid calibration fitted within training folds; report includes held-out Brier score and calibration curve |
-| Test metrics | Accuracy, precision, recall, F1, ROC-AUC, PR-AUC, Brier score, and confusion matrix |
-| Decision threshold | Selected by weighted error cost on cross-validated training predictions; the default uses equal relative costs until business costs are supplied |
-| Risk score bands | P50, P75, and P90 thresholds from training OOF probabilities; they are relative score ranks, not absolute churn probabilities |
-| Feature analysis | Training-fold ablation compares CV PR-AUC with and without charge_ratio |
+Open [http://localhost:8050](http://localhost:8050) in your browser.
 
-The final selected model and calibrator are refit on the full benchmark for scoring. Scores generated for those same benchmark records are in-sample and should not be used as evidence of generalization. The separate test and out-of-fold files are the evaluation outputs. Candidate selection, threshold tuning, and the charge_ratio ablation use only the training partition; the held-out test set remains for final evaluation. This version compares unweighted models with class-weighted models; it does not evaluate resampling.
+The first pipeline run downloads the benchmark dataset and generates the files used by the dashboard. No dataset API key is needed.
 
-SHAP values explain the selected base classifier score before the final sigmoid calibration. They explain model behavior, not customer causes.
+### Run the tests
 
-To score an unlabeled batch with the saved model:
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest
+```
 
-    import joblib
-    import pandas as pd
-    from src.model import score_customers
+## Main outputs
 
-    model = joblib.load("reports/churn_model.pkl")
-    incoming = pd.read_csv("new_customers.csv")  # customer fields; Churn is optional
-    scores = score_customers(model, incoming)
+| File | What it contains |
+| --- | --- |
+| `data/processed/churn_predictions.csv` | Scored customer records. Scores for the same benchmark records used to fit the final model are in-sample; use the test and out-of-fold files to review evaluation results. |
+| `data/processed/churn_oof_predictions.csv` | Training-fold predictions used for calibration, threshold selection, and relative score bands. |
+| `data/processed/churn_test_predictions.csv` | Predictions and labels for the held-out test partition. |
+| `reports/model_evaluation.json` | Held-out evaluation metrics and related results. |
+| `reports/churn_model.pkl` | Saved model pipeline for scoring new customer records. |
+| `reports/churn_report.pdf` | Summary report with analysis and model results. |
+| `reports/figures/` | Generated EDA, model, and explanation charts. |
 
-## SQL and dashboard notes
+For the latest candidate comparison and evaluation details, see [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md).
 
-The benchmark has no signup dates or historical monthly states. The SQL and dashboard group current records by tenure; they are **tenure-band status summaries**, not acquisition-cohort retention curves.
+## Deploy on Vercel
 
-TotalCharges is historical spend. MonthlyCharges on churn-labeled rows is the monthly charge amount associated with those records in the snapshot; neither measure establishes future revenue lost. Future revenue at risk needs dated customer states and an explicit forecast horizon.
+The repository is configured to deploy as a **Container** project. The container runs the pipeline during its build and serves the dashboard and API.
 
-The What-If tab targets active customers in selected high-score bands. It asks for offer acceptance, incremental retention lift, discount, gross margin, horizon, and campaign cost. Its retention lift is an assumption, not a causal estimate. The displayed net benefit and ROI are scenario results, not measured campaign performance.
+1. Import this GitHub repository at [vercel.com/new](https://vercel.com/new).
+2. Set the root directory to `./` and confirm the framework is **Container**.
+3. Leave the build, install, and output fields at their defaults; the Dockerfile handles setup.
+4. You can leave environment variables empty to deploy and view the dashboard.
+5. Select **Deploy**. The first build takes longer because it downloads data and generates the model and reports.
 
-The Value & Forecast tab shows a proxy CLV calculated from monthly charges, an assumed gross margin, and user-supplied remaining months. CAC is also a user input. The revenue forecast applies a user-supplied monthly attrition assumption; it does not treat the snapshot churn label as a monthly rate. Service breadth is shown as an engagement proxy, not observed usage.
+No API credentials are required for the dashboard. Optional API endpoints require secrets:
 
-## Limitations and next steps
+- `PREDICTION_API_KEY` enables the protected `POST /predict` endpoint.
+- `MONITORING_API_KEY` enables the protected outcome and monitoring endpoints.
 
-- Add dated customer snapshots and a future churn window to validate advance warning.
-- Replace normalized threshold cost defaults with observed intervention and missed-churn costs.
-- Validate calibrated probabilities and model rankings on later dated customer snapshots.
-- Evaluate a resampling method if the training-only class-weight comparison does not meet a stated recall or cost objective.
-- Replace tenure bands with true acquisition cohorts if signup and status history become available.
-- Replace scenario inputs with measured offer acceptance, incremental lift, gross margin, CLV, and CAC data.
+Add optional keys in Vercel project settings; do not commit them to the repository. The Vercel container uses temporary storage for monitoring data, so that history is not durable.
 
-Business findings from this benchmark are associations, not proof that a particular service, payment method, or contract causes churn.
+See [VERCEL_DEPLOY.md](VERCEL_DEPLOY.md) for deployment details and endpoint checks. For Docker Compose, see [DEPLOYMENT.md](DEPLOYMENT.md).
 
-## API, monitoring, CI, and deployment
+## Project structure
 
-The optional FastAPI service scores batches of up to 500 raw customer records. It validates the Telco fields, does not accept Churn labels, and returns a probability, thresholded decision, and learned risk tier. Run the training pipeline first so the model artifact exists:
+| Path | Purpose |
+| --- | --- |
+| `main.py` | Runs the full analysis and modeling pipeline. |
+| `src/` | Data loading, validation, feature engineering, SQL, modeling, and reporting code. |
+| `sql/` | SQL summary queries. |
+| `dashboard/app.py` | Interactive Plotly Dash dashboard. |
+| `dashboard/assets/` | Dashboard styles. |
+| `churn_api/` | Optional FastAPI scoring and monitoring routes. |
+| `vercel_app.py` | Connects the dashboard and API for the Vercel container. |
+| `tests/` | Automated checks for project components. |
+| `data/` and `reports/` | Generated dataset, predictions, model, figures, and reports. |
 
-    python -m uvicorn churn_api.main:app --host 127.0.0.1 --port 8000
+## Data and model notes
 
-The health endpoint is at /health and the local API schema is at /docs. Prediction requests are recorded in a local SQLite database with only a prediction ID, timestamp, score, and predicted class. Raw customer features are not saved by the monitor. The protected /outcomes endpoint accepts delayed labels, and /monitoring/summary reports score-distribution drift against training OOF scores plus performance metrics when at least 20 outcomes have arrived. Set MONITORING_API_KEY to enable those two endpoints; both require the X-Monitoring-Token header. PSI bands are heuristic indicators, not a validated alert policy.
+The project uses the IBM Telco Customer Churn snapshot: 7,043 customer records and 21 original columns. The target is the snapshot's `Churn` label (`Yes` or `No`).
 
-GitHub Actions runs the existing pytest suite on pushes to main, pull requests, and manual workflow runs.
+Feature examples:
 
-To run the whole stack in Docker Compose, copy .env.example to .env, set a long random MONITORING_API_KEY if delayed-outcome monitoring is needed, and run:
+| Feature | Meaning |
+| --- | --- |
+| `tenure_group` | A band for the customer's recorded tenure. |
+| `charge_ratio` | Monthly charges divided by total charges; a proxy feature, not a causal measure. |
+| `service_count` | Count of selected base services and add-ons; it does not measure actual service usage. |
 
-    docker compose up --build
+Model evaluation uses a stratified train/test split. Candidate models are compared with five-fold cross-validation on the training partition. The threshold is selected using relative false-negative and false-positive costs; these default costs are illustrative and are not measured business expenses.
 
-Compose runs the data pipeline first, then starts the API and dashboard with persistent data and report volumes. By default, ports 8000 and 8050 bind to localhost. See DEPLOYMENT.md for server setup and the security requirements before exposing services through a reverse proxy.
+## Current limitations
 
-The Docker Compose setup is intended for a Docker host. For Vercel container deployment, see [VERCEL_DEPLOY.md](VERCEL_DEPLOY.md). Monitoring history on Vercel uses temporary storage and is not durable.
+- The data is a single customer snapshot, with no signup dates or monthly history. The project cannot validate early warnings or churn forecasts over a future time window.
+- Churned-customer monthly charges are a snapshot run-rate, not measured future revenue loss.
+- Dashboard offer acceptance, retention lift, margin, and campaign cost are scenario inputs, not measured campaign outcomes.
+- The value and revenue views use user-provided assumptions and should be read as illustrative estimates.
+- SHAP explains model behavior; it does not identify customer causes.
+- Vercel monitoring records use temporary container storage. Use a persistent database if monitoring history must be retained.
+
+These limits are part of the project scope; see [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) for more detail.
