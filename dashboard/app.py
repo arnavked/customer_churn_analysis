@@ -69,6 +69,7 @@ BRAND = "#A897FF"
 # ── App init ──────────────────────────────────────────────────────────────────
 app = Dash(
     __name__,
+    assets_folder=os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets"),
     external_stylesheets=[dbc.themes.DARKLY],
     title="Customer Churn | Retention Analytics",
 )
